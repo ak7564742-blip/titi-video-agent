@@ -63,22 +63,19 @@ def run(cmd):
 
 
 def _free_image_urls(seed):
-    # Free, no API key, no billing. loremflickr serves keyword-matched photos.
+    # Free, no API key, no billing. Only 2 quick tries before the PIL fallback.
     return [
         "https://loremflickr.com/%d/%d/elephant,cartoon,school?lock=%d" % (W, H, seed),
         "https://loremflickr.com/%d/%d/baby,elephant?lock=%d" % (W, H, seed + 7),
-        "https://loremflickr.com/%d/%d/school,children?lock=%d" % (W, H, seed + 13),
     ]
 
-
 def _download_image(url, path):
-    r = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0 (titi-video-agent)"})
+    r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0 (titi-video-agent)"})
     if r.status_code == 200 and len(r.content) > 15000:
         with open(path, "wb") as f:
             f.write(r.content)
         return True, "ok %d bytes" % len(r.content)
     return False, "HTTP %s / %s bytes" % (r.status_code, len(r.content))
-
 
 def draw_fallback(path, seed):
     """Draw a 1080x1920 village-school scene with PIL. Needs no network at all."""
@@ -150,17 +147,19 @@ def draw_fallback(path, seed):
 
 def fetch_image(prompt, seed, path):
     last = "no source tried"
+    deadline = time.time() + 40
     for url in _free_image_urls(seed):
-        for attempt in range(1, 3):
-            try:
-                log("image %s try %d -> %s" % (path, attempt, url))
-                ok, info = _download_image(url, path)
-                if ok:
-                    return path
-                last = info
-            except Exception as e:
-                last = str(e)
-            time.sleep(2 * attempt)
+        if time.time() > deadline:
+            last = "deadline reached"
+            break
+        try:
+            log("image %s -> %s" % (path, url))
+            ok, info = _download_image(url, path)
+            if ok:
+                return path
+            last = info
+        except Exception as e:
+            last = str(e)
     log("free image sources failed (%s) - using PIL fallback" % last)
     try:
         return draw_fallback(path, seed)
@@ -171,18 +170,50 @@ def fetch_image(prompt, seed, path):
          "-frames:v", "1", path])
     return path
 
-
-def make_voice(text, path):
+def _edge_tts(text, path):
     async def _go():
         comm = edge_tts.Communicate(text, "bn-BD-NabanitaNeural", rate="+0%")
         await comm.save(path)
 
-    log("edge-tts -> " + path)
     asyncio.run(_go())
-    if not os.path.exists(path) or os.path.getsize(path) < 2000:
-        raise RuntimeError("edge-tts produced no audio")
+    return os.path.exists(path) and os.path.getsize(path) > 2000
+
+
+def _gtts(text, path):
+    from gtts import gTTS
+
+    gTTS(text=text, lang="bn", slow=False).save(path)
+    return os.path.exists(path) and os.path.getsize(path) > 2000
+
+
+def _silent_voice(path, seconds=28.0):
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+         "-t", "%.2f" % seconds, path])
     return path
 
+
+def make_voice(text, path):
+    for attempt in range(1, 4):
+        try:
+            log("edge-tts try %d -> %s" % (attempt, path))
+            if _edge_tts(text, path):
+                return path
+            log("edge-tts try %d produced no audio" % attempt)
+        except Exception as e:
+            log("edge-tts try %d failed: %s" % (attempt, e))
+        time.sleep(3 * attempt)
+
+    log("edge-tts failed 3x - falling back to gTTS (bn)")
+    try:
+        if _gtts(text, path):
+            return path
+        log("gTTS produced no audio")
+    except Exception as e:
+        log("gTTS failed: %s" % e)
+
+    log("all TTS failed - using a silent track so the video still renders")
+    return _silent_voice(path)
 
 def audio_duration(path):
     out = subprocess.run(
