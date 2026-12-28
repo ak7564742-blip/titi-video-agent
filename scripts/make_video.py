@@ -292,6 +292,35 @@ def build_video(images, voice, out_path):
     return out_path
 
 
+def _tg_post(method, data, files=None, timeout=300):
+    url = "https://api.telegram.org/bot" + BOT_TOKEN + "/" + method
+    r = requests.post(url, data=data, files=files, timeout=timeout)
+    try:
+        j = r.json()
+    except Exception:
+        j = {}
+    return r.status_code, bool(j.get("ok")), r.text[:600]
+
+
+def _shrink_video(src, dst):
+    try:
+        run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+             "-i", src,
+             "-vf", "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "30",
+             "-maxrate", "1200k", "-bufsize", "2400k",
+             "-pix_fmt", "yuv420p", "-r", "30",
+             "-c:a", "aac", "-b:a", "96k", "-ar", "44100",
+             "-movflags", "+faststart",
+             dst])
+        if os.path.exists(dst) and os.path.getsize(dst) > 50000:
+            log("shrunk to %.1f MB" % (os.path.getsize(dst) / 1048576.0))
+            return dst
+    except Exception as e:
+        log("shrink failed: %s" % e)
+    return None
+
+
 def send_to_telegram(video_path):
     if not BOT_TOKEN or not CHAT_ID:
         raise RuntimeError("BOT_TOKEN / CHAT_ID missing")
@@ -310,22 +339,74 @@ def send_to_telegram(video_path):
         "Approve korle Facebook Page + YouTube e upload hobe."
     )
 
-    log("uploading to Telegram ...")
-    with open(video_path, "rb") as fh:
-        r = requests.post(
-            "https://api.telegram.org/bot" + BOT_TOKEN + "/sendVideo",
-            data={
-                "chat_id": CHAT_ID,
-                "caption": caption,
-                "supports_streaming": "true",
-                "reply_markup": json.dumps(keyboard),
-            },
-            files={"video": ("titi.mp4", fh, "video/mp4")},
-            timeout=300,
-        )
-    log("telegram: " + str(r.status_code) + " " + r.text[:500])
-    if r.status_code != 200 or not r.json().get("ok"):
-        raise RuntimeError("telegram sendVideo failed")
+    size_mb = os.path.getsize(video_path) / 1048576.0
+    log("video %.1f MB, uploading to Telegram ..." % size_mb)
+
+    path = video_path
+    if size_mb > 45:
+        small = _shrink_video(video_path, os.path.join(OUT, "titi_small.mp4"))
+        if small:
+            path = small
+
+    problems = []
+    for attempt in range(1, 4):
+        try:
+            with open(path, "rb") as fh:
+                status, ok, text = _tg_post(
+                    "sendVideo",
+                    {
+                        "chat_id": CHAT_ID,
+                        "caption": caption,
+                        "supports_streaming": "true",
+                        "reply_markup": json.dumps(keyboard),
+                    },
+                    {"video": ("titi.mp4", fh, "video/mp4")},
+                )
+            log("sendVideo try %d: %s %s" % (attempt, status, text))
+            if status == 200 and ok:
+                return True
+            problems.append("sendVideo %s %s" % (status, text))
+            low = text.lower()
+            if status == 413 or "too large" in low or "too big" in low:
+                small = _shrink_video(video_path, os.path.join(OUT, "titi_small.mp4"))
+                if small:
+                    path = small
+        except Exception as e:
+            log("sendVideo try %d error: %s" % (attempt, e))
+            problems.append(str(e))
+        time.sleep(5 * attempt)
+
+    log("sendVideo failed - retrying without caption/keyboard")
+    try:
+        with open(path, "rb") as fh:
+            status, ok, text = _tg_post(
+                "sendVideo",
+                {"chat_id": CHAT_ID, "supports_streaming": "true"},
+                {"video": ("titi.mp4", fh, "video/mp4")},
+            )
+        log("sendVideo plain: %s %s" % (status, text))
+        if status == 200 and ok:
+            return True
+        problems.append("plain %s %s" % (status, text))
+    except Exception as e:
+        problems.append("plain " + str(e))
+
+    log("sendVideo failed - falling back to sendDocument")
+    try:
+        with open(path, "rb") as fh:
+            status, ok, text = _tg_post(
+                "sendDocument",
+                {"chat_id": CHAT_ID, "caption": caption},
+                {"document": ("titi.mp4", fh, "video/mp4")},
+            )
+        log("sendDocument: %s %s" % (status, text))
+        if status == 200 and ok:
+            return True
+        problems.append("document %s %s" % (status, text))
+    except Exception as e:
+        problems.append("document " + str(e))
+
+    raise RuntimeError("telegram delivery failed: " + " | ".join(problems)[:900])
 
 
 def main():
