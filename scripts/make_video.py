@@ -62,27 +62,114 @@ def run(cmd):
     return p.stdout
 
 
+def _free_image_urls(seed):
+    # Free, no API key, no billing. loremflickr serves keyword-matched photos.
+    return [
+        "https://loremflickr.com/%d/%d/elephant,cartoon,school?lock=%d" % (W, H, seed),
+        "https://loremflickr.com/%d/%d/baby,elephant?lock=%d" % (W, H, seed + 7),
+        "https://loremflickr.com/%d/%d/school,children?lock=%d" % (W, H, seed + 13),
+    ]
+
+
+def _download_image(url, path):
+    r = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0 (titi-video-agent)"})
+    if r.status_code == 200 and len(r.content) > 15000:
+        with open(path, "wb") as f:
+            f.write(r.content)
+        return True, "ok %d bytes" % len(r.content)
+    return False, "HTTP %s / %s bytes" % (r.status_code, len(r.content))
+
+
+def draw_fallback(path, seed):
+    """Draw a 1080x1920 village-school scene with PIL. Needs no network at all."""
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (W, H), (232, 246, 255))
+    d = ImageDraw.Draw(img)
+    horizon = 1240
+
+    sky_top = (118, 196, 255)
+    sky_bot = (238, 249, 255)
+    for y in range(0, horizon):
+        t = y / float(horizon)
+        d.line([(0, y), (W, y)], fill=(
+            int(sky_top[0] + (sky_bot[0] - sky_top[0]) * t),
+            int(sky_top[1] + (sky_bot[1] - sky_top[1]) * t),
+            int(sky_top[2] + (sky_bot[2] - sky_top[2]) * t)))
+
+    d.ellipse([760, 150, 980, 370], fill=(255, 214, 102))
+    for cx, cy, s in [(180, 300, 1.0), (520, 200, 0.8), (900, 470, 0.7)]:
+        d.ellipse([cx - 90 * s, cy - 40 * s, cx + 90 * s, cy + 40 * s], fill=(255, 255, 255))
+        d.ellipse([cx - 40 * s, cy - 75 * s, cx + 60 * s, cy + 30 * s], fill=(255, 255, 255))
+        d.ellipse([cx + 20 * s, cy - 55 * s, cx + 120 * s, cy + 30 * s], fill=(255, 255, 255))
+
+    d.ellipse([-260, 1020, 520, 1420], fill=(150, 205, 140))
+    d.ellipse([560, 1060, 1340, 1440], fill=(134, 196, 126))
+
+    d.rectangle([0, horizon, W, H], fill=(122, 196, 116))
+    d.rectangle([0, horizon, W, horizon + 26], fill=(104, 178, 100))
+    d.polygon([(430, H), (650, H), (600, horizon), (480, horizon)], fill=(226, 208, 170))
+
+    d.rectangle([250, 830, 830, horizon], fill=(255, 240, 208))
+    d.rectangle([250, 830, 830, 872], fill=(240, 222, 186))
+    d.polygon([(200, 840), (540, 660), (880, 840)], fill=(214, 92, 80), outline=(178, 70, 60), width=8)
+
+    d.rectangle([490, 1060, 590, horizon], fill=(150, 96, 60))
+    d.ellipse([566, 1150, 584, 1168], fill=(255, 214, 102))
+    for wx in (310, 660):
+        d.rectangle([wx, 930, wx + 120, 1050], fill=(150, 210, 245))
+        d.rectangle([wx, 930, wx + 120, 1050], outline=(120, 96, 70), width=8)
+        d.line([(wx + 60, 930), (wx + 60, 1050)], fill=(120, 96, 70), width=6)
+        d.line([(wx, 990), (wx + 120, 990)], fill=(120, 96, 70), width=6)
+
+    d.line([(540, 660), (540, 520)], fill=(120, 96, 70), width=10)
+    d.polygon([(540, 520), (700, 560), (540, 600)], fill=(240, 120, 90))
+
+    d.rectangle([120, 1080, 176, horizon], fill=(140, 96, 62))
+    for cx, cy, rr in [(148, 1040, 110), (78, 1100, 84), (218, 1100, 84)]:
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(96, 176, 96))
+
+    body = (168, 178, 190)
+    dark = (140, 150, 164)
+    d.ellipse([700, 1330, 1000, 1560], fill=body)
+    for lx in (740, 820, 900, 950):
+        d.rectangle([lx, 1500, lx + 46, 1620], fill=dark)
+    d.ellipse([660, 1290, 860, 1470], fill=body)
+    d.ellipse([618, 1290, 722, 1402], fill=dark)
+    d.ellipse([788, 1290, 892, 1402], fill=dark)
+    d.ellipse([700, 1400, 762, 1560], fill=body)
+    d.ellipse([692, 1520, 770, 1584], fill=body)
+    d.ellipse([712, 1340, 742, 1374], fill=(40, 40, 48))
+    d.ellipse([719, 1347, 731, 1359], fill=(255, 255, 255))
+    d.ellipse([960, 1560, 1060, 1660], fill=(226, 62, 62))
+    d.ellipse([985, 1580, 1015, 1610], fill=(255, 150, 150))
+
+    img.save(path, "JPEG", quality=92)
+    return path
+
+
 def fetch_image(prompt, seed, path):
-    q = urllib.parse.quote(prompt, safe="")
-    url = (
-        "https://image.pollinations.ai/prompt/" + q
-        + "?width=" + str(W) + "&height=" + str(H)
-        + "&seed=" + str(seed) + "&nologo=true&model=flux"
-    )
-    last = None
-    for attempt in range(1, 5):
-        try:
-            log("image %s try %d" % (path, attempt))
-            r = requests.get(url, timeout=180)
-            if r.status_code == 200 and len(r.content) > 20000:
-                with open(path, "wb") as f:
-                    f.write(r.content)
-                return path
-            last = "HTTP %s / %s bytes" % (r.status_code, len(r.content))
-        except Exception as e:
-            last = str(e)
-        time.sleep(5 * attempt)
-    raise RuntimeError("image download failed: " + str(last))
+    last = "no source tried"
+    for url in _free_image_urls(seed):
+        for attempt in range(1, 3):
+            try:
+                log("image %s try %d -> %s" % (path, attempt, url))
+                ok, info = _download_image(url, path)
+                if ok:
+                    return path
+                last = info
+            except Exception as e:
+                last = str(e)
+            time.sleep(2 * attempt)
+    log("free image sources failed (%s) - using PIL fallback" % last)
+    try:
+        return draw_fallback(path, seed)
+    except Exception as e:
+        log("PIL fallback failed: %s" % e)
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "color=c=0x7AC470:s=%dx%d" % (W, H),
+         "-frames:v", "1", path])
+    return path
 
 
 def make_voice(text, path):
