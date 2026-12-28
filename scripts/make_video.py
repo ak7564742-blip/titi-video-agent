@@ -1,38 +1,236 @@
 #!/usr/bin/env python3
-"""Render a short test video with ffmpeg. Called by .github/workflows/titi-video.yml"""
+"""Titi and Friends - 1080x1920 short video, Bangla voice, English on-screen text."""
+
+import asyncio
 import json
+import math
 import os
 import subprocess
-from pathlib import Path
+import sys
+import time
+import urllib.parse
 
-OUT = Path("out")
-OUT.mkdir(exist_ok=True)
+import requests
+import edge_tts
 
-job_id = os.environ.get("JOB_ID", "manual")
-category = os.environ.get("CATEGORY", "Titi and Friends")
-target = OUT / f"titi-{job_id}.mp4"
+BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "").strip()
+CHAT_ID = (os.environ.get("CHAT_ID") or "").strip()
 
-title = f"{category}"
-subtitle = f"job: {job_id}"
+W, H, FPS = 1080, 1920, 30
+OUT = "build"
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-cmd = [
-    "ffmpeg", "-y",
-    "-f", "lavfi", "-i", "color=c=0x101820:s=1280x720:d=6:r=30",
-    "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-    "-shortest",
-    "-vf", (
-        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
-        f"text='{title}':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2-40,"
-        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
-        f"text='{subtitle}':fontcolor=0x9fd0ff:fontsize=36:x=(w-text_w)/2:y=(h-text_h)/2+60"
-    ),
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast",
-    "-c:a", "aac", "-b:a", "96k",
-    str(target),
+TITLE = "TITI LEARNS TO SHARE"
+SUBTITLE = "Sharing Makes Us Shine"
+
+JOB_ID = (os.environ.get("JOB_ID") or "").strip() or ("titi-" + str(int(time.time())))
+
+SHOTS = [
+    ("cute baby elephant cartoon character with big friendly eyes and a small school bag, standing in front of a tiny village school, warm morning light, children storybook illustration, bright colors, no text",
+     "Titi loved her little red ball"),
+    ("cute baby elephant holding a bright red ball in its trunk, smiling, village school playground, children storybook illustration, bright colors, no text",
+     "Her friend Mitu wanted to play"),
+    ("cute baby elephant looking thoughtful and a little sad, standing alone in a village school yard, children storybook illustration, soft colors, no text",
+     "Titi did not want to share"),
+    ("two cute baby elephants playing happily together with a red ball, village school, joyful, children storybook illustration, bright colors, no text",
+     "Sharing makes everyone happy"),
 ]
 
-print("running:", " ".join(cmd))
-subprocess.run(cmd, check=True)
+NARRATION = (
+    "একটা ছোট্ট হাতি, নাম টিটি। "
+    "টিটি স্কুলে যেত, আর তার ব্যাগে থাকত একটা লাল বল। "
+    "সেদিন স্কুলে বন্ধু মিতু বলল, টিটি, আমাকে বলটা দিবি? "
+    "টিটি প্রথমে বলল, না। "
+    "মিতু মন খারাপ করে চলে গেল। "
+    "তখন টিটি ভাবল, একা খেলার চেয়ে দুজনে খেলা অনেক মজার। "
+    "টিটি বলটা মিতুর হাতে দিল। "
+    "দুজনে মিলে খেলল, আর দুজনেই হাসল। "
+    "ভাগ করে নিলে আমরা সবাই খুশি থাকি।"
+)
 
-size = target.stat().st_size
-print(json.dumps({"ok": True, "file": str(target), "bytes": size, "job_id": job_id}))
+
+def log(m):
+    print("[titi] " + str(m), flush=True)
+
+
+def run(cmd):
+    log("ffmpeg: " + " ".join(cmd[:8]) + " ...")
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if p.returncode != 0:
+        print(p.stdout[-4000:], flush=True)
+        raise RuntimeError("ffmpeg failed, exit code " + str(p.returncode))
+    return p.stdout
+
+
+def fetch_image(prompt, seed, path):
+    q = urllib.parse.quote(prompt, safe="")
+    url = (
+        "https://image.pollinations.ai/prompt/" + q
+        + "?width=" + str(W) + "&height=" + str(H)
+        + "&seed=" + str(seed) + "&nologo=true&model=flux"
+    )
+    last = None
+    for attempt in range(1, 5):
+        try:
+            log("image %s try %d" % (path, attempt))
+            r = requests.get(url, timeout=180)
+            if r.status_code == 200 and len(r.content) > 20000:
+                with open(path, "wb") as f:
+                    f.write(r.content)
+                return path
+            last = "HTTP %s / %s bytes" % (r.status_code, len(r.content))
+        except Exception as e:
+            last = str(e)
+        time.sleep(5 * attempt)
+    raise RuntimeError("image download failed: " + str(last))
+
+
+def make_voice(text, path):
+    async def _go():
+        comm = edge_tts.Communicate(text, "bn-BD-NabanitaNeural", rate="+0%")
+        await comm.save(path)
+
+    log("edge-tts -> " + path)
+    asyncio.run(_go())
+    if not os.path.exists(path) or os.path.getsize(path) < 2000:
+        raise RuntimeError("edge-tts produced no audio")
+    return path
+
+
+def audio_duration(path):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=nw=1:nk=1", path],
+        stdout=subprocess.PIPE, text=True,
+    ).stdout.strip()
+    return float(out or 0)
+
+
+def build_video(images, voice, out_path):
+    dur = audio_duration(voice)
+    target = max(25.0, min(30.0, float(math.ceil(dur))))
+    seg = target / len(images)
+    frames = max(1, int(round(seg * FPS)))
+    log("audio %.1fs -> target %.1fs, %d shots x %.1fs" % (dur, target, len(images), seg))
+
+    # All on-screen text goes through textfile= so no colon, quote or comma
+    # inside the text can ever break the ffmpeg filtergraph.
+    title_file = os.path.join(OUT, "title.txt")
+    sub_file = os.path.join(OUT, "subtitle.txt")
+    with open(title_file, "w", encoding="utf-8") as f:
+        f.write(TITLE)
+    with open(sub_file, "w", encoding="utf-8") as f:
+        f.write(SUBTITLE)
+
+    line_files = []
+    for i, (_, line) in enumerate(SHOTS):
+        p = os.path.join(OUT, "line%d.txt" % i)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(line)
+        line_files.append(p)
+
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+    for img in images:
+        cmd += ["-i", img]
+    cmd += ["-i", voice]
+
+    parts = []
+    for i in range(len(images)):
+        parts.append(
+            "[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,"
+            "crop=%d:%d,setsar=1,"
+            "zoompan=z='min(zoom+0.0012,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            ":d=%d:s=%dx%d:fps=%d,"
+            "drawtext=fontfile=%s:textfile=%s:fontcolor=white:fontsize=46:"
+            "borderw=3:bordercolor=black@0.75:x=(w-text_w)/2:y=h-320[v%d]"
+            % (i, W, H, W, H, frames, W, H, FPS, FONT, line_files[i], i)
+        )
+
+    concat_in = "".join("[v%d]" % i for i in range(len(images)))
+    parts.append(concat_in + "concat=n=%d:v=1:a=0[vc]" % len(images))
+    parts.append(
+        "[vc]drawtext=fontfile=%s:textfile=%s:fontcolor=white:fontsize=76:"
+        "borderw=6:bordercolor=black@0.8:x=(w-text_w)/2:y=150,"
+        "drawtext=fontfile=%s:textfile=%s:fontcolor=0xFFE066:fontsize=46:"
+        "borderw=4:bordercolor=black@0.75:x=(w-text_w)/2:y=250[vo]"
+        % (FONT, title_file, FONT, sub_file)
+    )
+
+    cmd += [
+        "-filter_complex", ";".join(parts),
+        "-map", "[vo]",
+        "-map", "%d:a" % len(images),
+        "-af", "apad",
+        "-t", "%.2f" % target,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-pix_fmt", "yuv420p", "-r", str(FPS),
+        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+        "-movflags", "+faststart",
+        out_path,
+    ]
+    run(cmd)
+    if not os.path.exists(out_path) or os.path.getsize(out_path) < 50000:
+        raise RuntimeError("video not produced")
+    return out_path
+
+
+def send_to_telegram(video_path):
+    if not BOT_TOKEN or not CHAT_ID:
+        raise RuntimeError("BOT_TOKEN / CHAT_ID missing")
+
+    keyboard = {
+        "inline_keyboard": [[
+            {"text": "✅ APPROVE", "callback_data": "approve:" + JOB_ID},
+            {"text": "❌ REJECT", "callback_data": "reject:" + JOB_ID},
+        ]]
+    }
+    caption = (
+        "🧪 TEST VIDEO — Titi and Friends\n"
+        "Titi Learns to Share\n"
+        "Job: " + JOB_ID + "\n"
+        "Voice: Bangla | Screen: English | 1080x1920\n\n"
+        "Approve korle Facebook Page + YouTube e upload hobe."
+    )
+
+    log("uploading to Telegram ...")
+    with open(video_path, "rb") as fh:
+        r = requests.post(
+            "https://api.telegram.org/bot" + BOT_TOKEN + "/sendVideo",
+            data={
+                "chat_id": CHAT_ID,
+                "caption": caption,
+                "supports_streaming": "true",
+                "reply_markup": json.dumps(keyboard),
+            },
+            files={"video": ("titi.mp4", fh, "video/mp4")},
+            timeout=300,
+        )
+    log("telegram: " + str(r.status_code) + " " + r.text[:500])
+    if r.status_code != 200 or not r.json().get("ok"):
+        raise RuntimeError("telegram sendVideo failed")
+
+
+def main():
+    if not BOT_TOKEN:
+        log("ERROR: BOT_TOKEN secret missing")
+        sys.exit(1)
+    if not CHAT_ID:
+        log("ERROR: CHAT_ID secret missing")
+        sys.exit(1)
+
+    os.makedirs(OUT, exist_ok=True)
+
+    images = []
+    for i, (prompt, _) in enumerate(SHOTS):
+        images.append(fetch_image(prompt, 1000 + i, os.path.join(OUT, "shot%d.jpg" % i)))
+
+    voice = make_voice(NARRATION, os.path.join(OUT, "voice.mp3"))
+    video = build_video(images, voice, os.path.join(OUT, "titi.mp4"))
+
+    log("video size: %.1f MB" % (os.path.getsize(video) / 1048576.0))
+    send_to_telegram(video)
+    log("DONE — video sent to Telegram")
+
+
+if __name__ == "__main__":
+    main()
