@@ -12,6 +12,11 @@ on:
         required: false
         default: "Titi and Friends"
 
+      chat_id:
+        description: Telegram chat id (auto-filled)
+        required: false
+        default: ''
+
 permissions:
   contents: read
 
@@ -41,7 +46,7 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
           CATEGORY: ${{ inputs.category }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
+          CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
         run: python scripts/make_video.py
 
       - name: Upload artifact
