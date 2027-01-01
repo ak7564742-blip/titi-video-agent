@@ -336,7 +336,7 @@ def send_to_telegram(video_path):
         "Titi Learns to Share\n"
         "Job: " + JOB_ID + "\n"
         "Voice: Bangla | Screen: English | 1080x1920\n\n"
-        "Approve korle Facebook Page + YouTube e upload hobe."
+        "Approval review only — public publishing is not enabled yet."
     )
 
     size_mb = os.path.getsize(video_path) / 1048576.0
@@ -376,35 +376,7 @@ def send_to_telegram(video_path):
             problems.append(str(e))
         time.sleep(5 * attempt)
 
-    log("sendVideo failed - retrying without caption/keyboard")
-    try:
-        with open(path, "rb") as fh:
-            status, ok, text = _tg_post(
-                "sendVideo",
-                {"chat_id": CHAT_ID, "supports_streaming": "true"},
-                {"video": ("titi.mp4", fh, "video/mp4")},
-            )
-        log("sendVideo plain: %s %s" % (status, text))
-        if status == 200 and ok:
-            return True
-        problems.append("plain %s %s" % (status, text))
-    except Exception as e:
-        problems.append("plain " + str(e))
-
-    log("sendVideo failed - falling back to sendDocument")
-    try:
-        with open(path, "rb") as fh:
-            status, ok, text = _tg_post(
-                "sendDocument",
-                {"chat_id": CHAT_ID, "caption": caption},
-                {"document": ("titi.mp4", fh, "video/mp4")},
-            )
-        log("sendDocument: %s %s" % (status, text))
-        if status == 200 and ok:
-            return True
-        problems.append("document %s %s" % (status, text))
-    except Exception as e:
-        problems.append("document " + str(e))
+    # Fail closed: never deliver a video without its approval keyboard.
 
     raise RuntimeError("telegram delivery failed: " + " | ".join(problems)[:900])
 
