@@ -321,7 +321,7 @@ def _shrink_video(src, dst):
     return None
 
 
-def send_to_telegram(video_path):
+def send_to_telegram(video_path, draft_info=None):
     if not BOT_TOKEN or not CHAT_ID:
         raise RuntimeError("BOT_TOKEN / CHAT_ID missing")
 
@@ -332,11 +332,12 @@ def send_to_telegram(video_path):
         ]]
     }
     caption = (
-        "🧪 TEST VIDEO — Titi and Friends\n"
-        "Titi Learns to Share\n"
+        "🎬 VIDEO READY — " + TITLE + "\n"
         "Job: " + JOB_ID + "\n"
-        "Voice: Bangla | Screen: English | 1080x1920\n\n"
-        "Approval review only — public publishing is not enabled yet."
+        "Voice: Bangla | Screen: English | 1080x1920\n"
+        "Blogger Draft ID: " + str((draft_info or {}).get("post_id", "missing")) + "\n"
+        "Draft: " + str((draft_info or {}).get("draft_url", "not returned")) + "\n\n"
+        "Approval required. No public publishing before APPROVE."
     )
 
     size_mb = os.path.getsize(video_path) / 1048576.0
@@ -381,26 +382,53 @@ def send_to_telegram(video_path):
     raise RuntimeError("telegram delivery failed: " + " | ".join(problems)[:900])
 
 
-def main():
-    if not BOT_TOKEN:
-        log("ERROR: BOT_TOKEN secret missing")
-        sys.exit(1)
-    if not CHAT_ID:
-        log("ERROR: CHAT_ID secret missing")
-        sys.exit(1)
-
+def build():
     os.makedirs(OUT, exist_ok=True)
-
     images = []
     for i, (prompt, _) in enumerate(SHOTS):
         images.append(fetch_image(prompt, 1000 + i, os.path.join(OUT, "shot%d.jpg" % i)))
-
     voice = make_voice(NARRATION, os.path.join(OUT, "voice.mp3"))
     video = build_video(images, voice, os.path.join(OUT, "titi.mp4"))
+    log("VIDEO_READY " + video + " (%.1f MB)" % (os.path.getsize(video) / 1048576.0))
+    return video
 
-    log("video size: %.1f MB" % (os.path.getsize(video) / 1048576.0))
-    send_to_telegram(video)
-    log("DONE — video sent to Telegram")
+
+def deliver():
+    if not BOT_TOKEN or not CHAT_ID:
+        raise RuntimeError("BOT_TOKEN / CHAT_ID missing")
+    webhook = (os.environ.get("MAKE_WEBHOOK_URL") or "").strip()
+    video_url = (os.environ.get("MP4_URL") or "").strip()
+    if not webhook or not video_url:
+        raise RuntimeError("MAKE_WEBHOOK_URL / MP4_URL missing")
+    payload = {
+        "job_id": JOB_ID,
+        "title": TITLE,
+        "script": NARRATION,
+        "category": (os.environ.get("CATEGORY") or "Titi and Friends").strip(),
+        "video_url": video_url,
+    }
+    log("Sending MP4 Release URL to Make; waiting for Blogger Draft response ...")
+    response = requests.post(webhook, json=payload, timeout=180)
+    response.raise_for_status()
+    try:
+        draft_info = response.json()
+    except Exception:
+        raise RuntimeError("Make did not return JSON after Blogger Draft creation")
+    if str(draft_info.get("status", "")).lower() != "draft" or not draft_info.get("post_id"):
+        raise RuntimeError("Blogger Draft was not confirmed by Make: " + response.text[:500])
+    log("Blogger Draft confirmed: " + str(draft_info.get("post_id")))
+    send_to_telegram(os.path.join(OUT, "titi.mp4"), draft_info)
+    log("DONE — Blogger Draft created first; Telegram approval sent second")
+
+
+def main():
+    mode = (sys.argv[1] if len(sys.argv) > 1 else "build").strip().lower()
+    if mode == "build":
+        build()
+    elif mode == "deliver":
+        deliver()
+    else:
+        raise RuntimeError("Use: make_video.py build | deliver")
 
 
 if __name__ == "__main__":
