@@ -18,7 +18,7 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   make-video:
@@ -43,15 +43,35 @@ jobs:
 
       - name: Build video
         env:
-          JOB_ID: ${{ inputs.job_id }}
+          JOB_ID: ${{ inputs.job_id || github.run_id }}
           CATEGORY: ${{ inputs.category }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
-        run: python scripts/make_video.py
+        run: python scripts/make_video.py build
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: video-${{ inputs.job_id }}
+          name: video-${{ inputs.job_id || github.run_id }}
           path: build/*.mp4
           retention-days: 7
+
+      - name: Create GitHub Release and upload MP4
+        id: release
+        env:
+          GH_TOKEN: \${{ github.token }}
+          JOB_ID: \${{ inputs.job_id || github.run_id }}
+        run: |
+          TAG="video-\${GITHUB_RUN_ID}"
+          gh release create "$TAG" build/titi.mp4 --title "Video \${JOB_ID}" --notes "Generated MP4 for Blogger Draft and Telegram approval."
+          echo "mp4_url=https://github.com/\${GITHUB_REPOSITORY}/releases/download/\${TAG}/titi.mp4" >> "$GITHUB_OUTPUT"
+
+      - name: Create Blogger Draft, then send Telegram approval
+        env:
+          JOB_ID: \${{ inputs.job_id || github.run_id }}
+          CATEGORY: \${{ inputs.category }}
+          BOT_TOKEN: \${{ secrets.BOT_TOKEN }}
+          CHAT_ID: \${{ inputs.chat_id || secrets.CHAT_ID }}
+          MAKE_WEBHOOK_URL: \${{ secrets.MAKE_WEBHOOK_URL }}
+          MP4_URL: \${{ steps.release.outputs.mp4_url }}
+        run: python scripts/make_video.py deliver
