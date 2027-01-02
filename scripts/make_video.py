@@ -120,6 +120,17 @@ NARRATION = PACK["narration"]
 CAPTION = PACK["caption"]
 SHOTS = PACK["shots"]
 
+PACK_EFFECTS = {
+    "islamic": {"icon": "DUA", "pose": "hands raised in prayer pose", "hook": "Pause for 15 seconds"},
+    "moto": {"icon": "AUTO", "pose": "confident product-care reveal pose", "hook": "Protect every ride"},
+    "agro": {"icon": "FARM", "pose": "farmer lifting one healthy seedling", "hook": "One farm fix today"},
+    "titi": {"icon": "TITI", "pose": "Titi waves while Ellu, Billy and friends pose together", "hook": "A new kindness lesson"},
+    "titi_fb": {"icon": "FB", "pose": "Titi waves with Ellu and Billy in a storybook pose", "hook": "Today’s village surprise"},
+    "titi_yt": {"icon": "YT", "pose": "Titi points forward to the next adventure", "hook": "Adventure starts now"},
+    "business": {"icon": "IDEA", "pose": "owner presents an open-notebook plan", "hook": "A small idea can grow"},
+}
+PACK_EFFECT = PACK_EFFECTS[CONTENT_TYPE]
+
 # Titi episode generator: date and job id produce separate FB/YT plots each run.
 def make_daily_titi_story():
     day = date.today().timetuple().tm_yday - 1
@@ -696,6 +707,14 @@ def build_video(images, voice, out_path):
             f.write(line)
         line_files.append(p)
 
+    icon_file = os.path.join(OUT, "icon.txt")
+    with open(icon_file, "w", encoding="utf-8") as f:
+        f.write(PACK_EFFECT["icon"])
+
+    hook_file = os.path.join(OUT, "hook.txt")
+    with open(hook_file, "w", encoding="utf-8") as f:
+        f.write(PACK_EFFECT["hook"])
+
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     for img in images:
         cmd += ["-i", img]
@@ -708,9 +727,12 @@ def build_video(images, voice, out_path):
             "crop=%d:%d,setsar=1,"
             "zoompan=z='min(zoom+0.0007,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
             ":d=%d:s=%dx%d:fps=%d,"
+            "drawtext=fontfile=%s:textfile=%s:fontcolor=0xFFE066:fontsize=48:"
+            "borderw=4:bordercolor=black@0.8:box=1:boxcolor=black@0.72:boxborderw=16:"
+            "x=w-text_w-70:y=110:enable='lte(t,2.2)',"
             "drawtext=fontfile=%s:textfile=%s:fontcolor=white:fontsize=42:"
             "borderw=4:bordercolor=black@0.85:box=1:boxcolor=black@0.62:boxborderw=18:x=(w-text_w)/2:y=h-245[v%d]"
-            % (i, W, H, W, H, frames, W, H, FPS, FONT, line_files[i], i)
+            % (i, W, H, W, H, frames, W, H, FPS, FONT, icon_file, FONT, line_files[i], i)
         )
 
     concat_in = "".join("[v%d]" % i for i in range(len(images)))
@@ -799,6 +821,10 @@ def send_to_telegram(video_path, draft_info=None, draft_error=None):
         + CAPTION + "\n"
         "Job: " + JOB_ID + "\n"
         "Voice: Bangla | Screen: English | 1080x1920\n"
+        "Status: WAITING_APPROVAL\n"
+        "Voice log: " + str(VOICE_PROFILES[CONTENT_TYPE][0]) + "\n"
+        "Viral hook: " + PACK_EFFECT["hook"] + "\n"
+        "Cartoon pose: " + PACK_EFFECT["pose"] + "\n"
         + draft_status + "\n"
         "Blogger Draft ID: " + str((draft_info or {}).get("post_id", "missing")) + "\n"
         "Draft: " + str((draft_info or {}).get("draft_url", "not returned")) + "\n\n"

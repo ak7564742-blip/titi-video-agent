@@ -91,6 +91,16 @@ jobs:
           CHAT_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.chat_id || (github.event_name == 'schedule' && secrets.CHAT_ID) }}
         run: python scripts/make_video.py build
 
+      - name: Package 5-channel source pack
+        run: python scripts/package_channel_pack.py
+
+      - name: Upload channel pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: channel-pack-${{ inputs.job_id || github.run_id }}
+          path: dist/titi-5-channel-pack.zip
+          retention-days: 7
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

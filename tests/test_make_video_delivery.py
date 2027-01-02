@@ -140,6 +140,12 @@ class MakeVideoDeliveryTests(unittest.TestCase):
             for friend in ("Ellu", "Billy", "monkey", "giraffe", "rabbit"):
                 self.assertIn(friend, prompt)
 
+    def test_five_channel_pack_effects_include_icons_hooks_and_poses(self):
+        with mock.patch.object(make_video, "PACK_EFFECT", make_video.PACK_EFFECTS["titi_fb"]):
+            self.assertEqual(make_video.PACK_EFFECT["icon"], "FB")
+            self.assertIn("Ellu", make_video.PACK_EFFECT["pose"])
+            self.assertIn("village surprise", make_video.PACK_EFFECT["hook"])
+
     def test_voice_quality_gate_rejects_quiet_track(self):
         with mock.patch.object(make_video, "audio_duration", return_value=12), mock.patch.object(
             make_video.subprocess,
