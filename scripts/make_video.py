@@ -452,7 +452,7 @@ def _shrink_video(src, dst):
     return None
 
 
-def send_to_telegram(video_path, draft_info=None):
+def send_to_telegram(video_path, draft_info=None, draft_error=None):
     if not BOT_TOKEN or not CHAT_ID:
         raise RuntimeError("BOT_TOKEN / CHAT_ID missing")
 
@@ -462,12 +462,18 @@ def send_to_telegram(video_path, draft_info=None):
             {"text": "❌ REJECT", "callback_data": "reject:" + JOB_ID},
         ]]
     }
+    draft_status = (
+        "Blogger Draft: FAILED\nError: " + str(draft_error)[:500]
+        if draft_error
+        else "Blogger Draft: CREATED"
+    )
     caption = (
         "🎬 VIDEO READY — " + TITLE + "\n"
         "Type: " + CONTENT_TYPE + "\n"
         + CAPTION + "\n"
         "Job: " + JOB_ID + "\n"
         "Voice: Bangla | Screen: English | 1080x1920\n"
+        + draft_status + "\n"
         "Blogger Draft ID: " + str((draft_info or {}).get("post_id", "missing")) + "\n"
         "Draft: " + str((draft_info or {}).get("draft_url", "not returned")) + "\n\n"
         "Approval required. No public publishing before APPROVE."
@@ -533,8 +539,6 @@ def deliver():
         raise RuntimeError("BOT_TOKEN / CHAT_ID missing")
     webhook = (os.environ.get("MAKE_WEBHOOK_URL") or "").strip()
     video_url = (os.environ.get("MP4_URL") or "").strip()
-    if not webhook or not video_url:
-        raise RuntimeError("MAKE_WEBHOOK_URL / MP4_URL missing")
     payload = {
         "job_id": JOB_ID,
         "content_type": CONTENT_TYPE,
@@ -543,19 +547,58 @@ def deliver():
         "caption": CAPTION,
         "category": PACK["category"],
         "video_url": video_url,
+        "post_status": "draft",
+        "publish": False,
     }
-    log("Sending MP4 Release URL to Make; waiting for Blogger Draft response ...")
-    response = requests.post(webhook, json=payload, timeout=180)
-    response.raise_for_status()
-    try:
-        draft_info = response.json()
-    except Exception:
-        raise RuntimeError("Make did not return JSON after Blogger Draft creation")
-    if str(draft_info.get("status", "")).lower() != "draft" or not draft_info.get("post_id"):
-        raise RuntimeError("Blogger Draft was not confirmed by Make: " + response.text[:500])
-    log("Blogger Draft confirmed: " + str(draft_info.get("post_id")))
-    send_to_telegram(os.path.join(OUT, CONTENT_TYPE + ".mp4"), draft_info)
-    log("DONE — Blogger Draft created first; Telegram approval sent second")
+    draft_info = None
+    draft_error = None
+
+    if not webhook or not video_url:
+        missing = []
+        if not webhook:
+            missing.append("MAKE_WEBHOOK_URL")
+        if not video_url:
+            missing.append("MP4_URL")
+        draft_error = "Missing required configuration: " + " / ".join(missing)
+    else:
+        try:
+            log("Sending MP4 Release URL to Make; waiting for Blogger Draft response ...")
+            response = requests.post(webhook, json=payload, timeout=180)
+            try:
+                draft_info = response.json()
+            except ValueError:
+                raise RuntimeError(
+                    "Make webhook returned non-JSON response (HTTP %s): %s"
+                    % (response.status_code, response.text[:500] or "<empty body>")
+                )
+            if not isinstance(draft_info, dict):
+                raise RuntimeError("Make webhook returned JSON that was not an object")
+            if response.status_code >= 400:
+                raise RuntimeError(
+                    "Make webhook returned HTTP %s: %s"
+                    % (response.status_code, response.text[:500])
+                )
+            if (
+                str(draft_info.get("status", "")).lower() != "draft"
+                or not draft_info.get("post_id")
+            ):
+                raise RuntimeError(
+                    "Blogger Draft was not confirmed by Make: "
+                    + response.text[:500]
+                )
+            log("Blogger Draft confirmed: " + str(draft_info.get("post_id")))
+        except (requests.RequestException, RuntimeError) as error:
+            draft_error = str(error)
+
+    send_to_telegram(
+        os.path.join(OUT, CONTENT_TYPE + ".mp4"),
+        draft_info if not draft_error else None,
+        draft_error,
+    )
+    if draft_error:
+        log("DONE — Telegram video sent; Blogger Draft: FAILED: " + draft_error)
+    else:
+        log("DONE — Blogger Draft created; Telegram approval sent")
 
 
 def main():

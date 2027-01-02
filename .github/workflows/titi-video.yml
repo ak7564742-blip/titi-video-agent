@@ -11,7 +11,7 @@ on:
       job_id:
         description: "Job id"
         required: false
-        default: "manual"
+        default: ''
       content_type:
         description: "Content type"
         required: true
@@ -19,9 +19,8 @@ on:
         options: [islamic, moto, agro, titi, business]
         default: titi
       chat_id:
-        description: "Telegram chat id (optional)"
-        required: false
-        default: ''
+        description: "Telegram chat id for this run"
+        required: true
 
 permissions:
   contents: write
@@ -60,6 +59,15 @@ jobs:
       matrix:
         content_type: ${{ fromJson(needs.prepare.outputs.content_types) }}
     steps:
+      - name: Validate Telegram chat id
+        env:
+          CHAT_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.chat_id || (github.event_name == 'schedule' && secrets.CHAT_ID) }}
+        run: |
+          if [[ -z "${CHAT_ID//[[:space:]]/}" ]]; then
+            echo "::error::chat_id must not be empty"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -81,7 +89,7 @@ jobs:
           JOB_ID: ${{ inputs.job_id || github.run_id }}-${{ matrix.content_type }}
           CONTENT_TYPE: ${{ matrix.content_type }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
+          CHAT_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.chat_id || (github.event_name == 'schedule' && secrets.CHAT_ID) }}
         run: python scripts/make_video.py build
 
       - name: Upload artifact
@@ -107,7 +115,7 @@ jobs:
           JOB_ID: ${{ inputs.job_id || github.run_id }}-${{ matrix.content_type }}
           CONTENT_TYPE: ${{ matrix.content_type }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
+          CHAT_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.chat_id || (github.event_name == 'schedule' && secrets.CHAT_ID) }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           MP4_URL: ${{ steps.release.outputs.mp4_url }}
         run: python scripts/make_video.py deliver

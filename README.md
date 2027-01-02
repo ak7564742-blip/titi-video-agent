@@ -14,10 +14,15 @@ The Worker calls:
 
 ```
 POST /repos/<owner>/<repo>/actions/workflows/titi-video.yml/dispatches
-body: { "ref": "main" }
+body: { "ref": "main", "inputs": { "content_type": "agro", "chat_id": "<telegram-chat-id>" } }
 ```
 
 Required token permission: **Actions: write** (and **Contents: write** for `/setup`).
+Manual runs require `content_type` and a non-empty Telegram `chat_id`.
+
+The delivery step requests a Blogger draft only. If draft creation fails, it
+still sends the video to Telegram and labels the message `Blogger Draft: FAILED`;
+public publishing is not performed by this workflow.
 
 ## Output
 
