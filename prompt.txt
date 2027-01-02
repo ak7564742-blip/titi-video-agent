@@ -16,7 +16,7 @@ GOOGLE SHEET NIYOM:
 7. Duplicate title/video publish korba na.
 
 CHARACTER LOCK - KOKHONO BODLABA NA:
-Titi: cute baby light-blue elephant, big round ears, pink inner ears, short trunk, big shiny black eyes, yellow polka-dot shirt, red scarf around neck.
+Titi: cute baby LIGHT-BLUE elephant (never grey), big round ears with pink inner ears, short trunk, big shiny black eyes, bright GREEN shirt (never yellow), no outfit substitutions. Keep Titi blue and green-shirted in every frame.
 Rini: white rabbit, pink bow on head.
 Mitu: green parrot, yellow beak.
 Kachhu: small turtle, green shell.
@@ -25,7 +25,8 @@ Negative: no scary visuals, no realistic elephant, no dress change, no extra leg
 
 SCRIPT NIYOM:
 1. Voice Bangla, bacchader jonno sohoj.
-2. Screen-er lekha English, boro font, subtitle thakbe.
+1A. Protiti calendar date-e Titi-r jonno notun, alada plot, problem, helper-action, ebong lesson toiri korba. Ag er diner title/script/scene repeat kora jabe na. Shudhu synonym bodle eki golpo deya jabe na.
+2. Screen-er lekha English, boro font; Bangla subtitle thakle Noto Sans Bengali font use korba. Bangla okkhor box/□/bhanga glyph hole video fail korba; broken text diye deliver korba na.
 3. Golpo 4 scene: Hook > Problem > Friends help > Lesson + fun.
 4. Protita video-te Titi-r sathe kom pokkhe 2 jon bondhu thakbe.
 5. Sheshe bolbe: Kal abar notun golpo niye asbo.
