@@ -382,6 +382,8 @@ def send_to_telegram(video_path, draft_info=None):
     }
     caption = (
         "🎬 VIDEO READY — " + TITLE + "\n"
+        "Type: " + CONTENT_TYPE + "\n"
+        CAPTION + "\n"
         "Job: " + JOB_ID + "\n"
         "Voice: Bangla | Screen: English | 1080x1920\n"
         "Blogger Draft ID: " + str((draft_info or {}).get("post_id", "missing")) + "\n"
@@ -410,7 +412,7 @@ def send_to_telegram(video_path, draft_info=None):
                         "supports_streaming": "true",
                         "reply_markup": json.dumps(keyboard),
                     },
-                    {"video": ("titi.mp4", fh, "video/mp4")},
+                    {"video": (CONTENT_TYPE + ".mp4", fh, "video/mp4")},
                 )
             log("sendVideo try %d: %s %s" % (attempt, status, text))
             if status == 200 and ok:
