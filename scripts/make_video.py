@@ -301,9 +301,20 @@ def fetch_image(prompt, seed, path):
          "-frames:v", "1", path])
     return path
 
+# Keep each content type on its own Bengali voice profile. Never use Titi's
+# children's-story voice for agriculture, automotive, Islamic or business videos.
+VOICE_PROFILES = {
+    "agro": ("bn-IN-BashkarNeural", "+0%", "+0Hz"),
+    "titi": ("bn-IN-TanishaaNeural", "+8%", "+2Hz"),
+    "moto": ("bn-BD-NabanitaNeural", "-2%", "-2Hz"),
+    "islamic": ("bn-BD-PradeepNeural", "-4%", "-3Hz"),
+    "business": ("bn-BD-PradeepNeural", "+2%", "+0Hz"),
+}
+
 def _edge_tts(text, path):
+    voice, rate, pitch = VOICE_PROFILES[CONTENT_TYPE]
     async def _go():
-        comm = edge_tts.Communicate(text, "bn-BD-NabanitaNeural", rate="+0%")
+        comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
         await comm.save(path)
 
     asyncio.run(_go())
