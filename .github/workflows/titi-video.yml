@@ -2,19 +2,27 @@ name: titi-video
 
 on:
   schedule:
-    - cron: '0 2 * * *'   # 8:00 AM Asia/Dhaka
-    - cron: '0 6 * * *'   # 12:00 PM Asia/Dhaka
-    - cron: '0 13 * * *'  # 7:00 PM Asia/Dhaka
+    - cron: '0 1 * * *'   # 7:00 AM Asia/Dhaka — Islamic build for 8 AM
+    - cron: '0 6 * * *'   # 12:00 PM Asia/Dhaka — Moto/Agro build for 1 PM
+    - cron: '0 10 * * *'  # 4:00 PM Asia/Dhaka — Titi 1 build for 5 PM
+    - cron: '0 13 * * *'  # 7:00 PM Asia/Dhaka — Titi 2 + Business build for 8 PM
   workflow_dispatch:
     inputs:
       job_id:
         description: "Job id"
         required: false
         default: "manual"
-      category:
-        description: "Video category"
+      content_type:
+        description: "Content type: islamic, moto, agro, titi, business"
         required: false
-        default: "Titi and Friends"
+        type: choice
+        options:
+          - islamic
+          - moto
+          - agro
+          - titi
+          - business
+        default: titi
 
       chat_id:
         description: Telegram chat id (auto-filled)
@@ -48,7 +56,7 @@ jobs:
       - name: Build video
         env:
           JOB_ID: ${{ inputs.job_id || github.run_id }}
-          CATEGORY: ${{ inputs.category }}
+          CONTENT_TYPE: ${{ inputs.content_type || 'titi' }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
         run: python scripts/make_video.py build
