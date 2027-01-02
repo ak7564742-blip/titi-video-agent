@@ -156,7 +156,7 @@ def make_daily_titi_story():
     problem, problem_bn, resolve_bn = problems[(day // 12) % 12]
     helper, helper_bn = helpers[(day // 144) % 12]
     lesson, lesson_bn = lessons[(day // 1728) % 12]
-    title = "TITI'S NEW VILLAGE ADVENTURE"
+    title = "TITI'S NEW VILLAGE ADVENTURE " + date.today().strftime("%Y-%m-%d")
     narration = (
         "ছোট্ট নীল হাতি টিটি আজ বন্ধু রিনি আর মিতুর সঙ্গে " + place_bn + " ঘুরতে গেল। "
         + problem_bn + "। টিটি ভয় না পেয়ে বন্ধুদের সঙ্গে কথা বলল। "
