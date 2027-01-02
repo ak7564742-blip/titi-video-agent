@@ -20,33 +20,81 @@ W, H, FPS = 1080, 1920, 30
 OUT = "build"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-TITLE = "TITI LEARNS TO SHARE"
-SUBTITLE = "Sharing Makes Us Shine"
+CONTENT_TYPE = (os.environ.get("CONTENT_TYPE") or "titi").strip().lower()
 
-JOB_ID = (os.environ.get("JOB_ID") or "").strip() or ("titi-" + str(int(time.time())))
+CONTENT_PACKS = {
+    "islamic": {
+        "title": "ISLAMIC REMINDER", "subtitle": "A Small Reminder for Today",
+        "category": "Islamic",
+        "narration": "আসসালামু আলাইকুম। জীবনের ব্যস্ততার মাঝেও আল্লাহকে স্মরণ করুন। প্রতিদিন একটু সময় নিয়ে নামাজ আদায় করুন, ভালো কথা বলুন এবং মানুষের উপকার করুন। মনে রাখবেন, ছোট একটি ভালো কাজও অনেক মূল্যবান। আল্লাহ আমাদের সবাইকে সঠিক পথে চলার তৌফিক দিন। আমিন।",
+        "caption": "একটি ছোট ইসলামিক স্মরণিকা। ভালো লাগলে শেয়ার করুন।",
+        "shots": [
+            ("peaceful mosque at sunrise, Islamic architecture, warm golden light, respectful serene scene", "আল্লাহকে স্মরণ করুন"),
+            ("prayer mat beside window with soft morning sunlight, peaceful spiritual atmosphere", "নামাজে প্রশান্তি"),
+            ("hands raised in dua, soft natural light, respectful Islamic devotional scene", "দোয়া করতে ভুলবেন না"),
+            ("sunrise over peaceful landscape, hopeful calm atmosphere", "ভালো কাজে এগিয়ে আসুন"),
+        ],
+    },
+    "moto": {
+        "title": "MOTO CLEAN PRODUCT CARE", "subtitle": "Care for Every Ride",
+        "category": "Moto Clean",
+        "narration": "আপনার গাড়ির যত্নে ব্যবহার করুন সঠিক অটো কেয়ার পণ্য। ভালো মানের কার শ্যাম্পু গাড়ি পরিষ্কার রাখতে সাহায্য করে। রেডিয়েটর কুল্যান্ট ইঞ্জিনের তাপমাত্রা নিয়ন্ত্রণে সহায়তা করে। নিয়মিত পরিচর্যা করুন, পণ্যের নির্দেশনা মেনে ব্যবহার করুন। বিস্তারিত জানতে Moto Clean-এর সঙ্গে যোগাযোগ করুন।",
+        "caption": "গাড়ির সঠিক যত্নে Moto Clean অটো কেয়ার পণ্য। বিস্তারিত জানতে ইনবক্স করুন।",
+        "shots": [
+            ("premium car shampoo bottle beside freshly washed glossy car, automotive product photography", "কার শ্যাম্পু"),
+            ("car radiator coolant bottle in clean automotive workshop, product commercial photo", "রেডিয়েটর কুল্যান্ট"),
+            ("mechanic applying car polish to shiny vehicle, professional detailing studio", "কার পলিশ"),
+            ("clean car in bright detailing bay, premium automotive care advertisement", "গাড়ির সঠিক যত্ন"),
+        ],
+    },
+    "agro": {
+        "title": "SMART AGRICULTURE TIPS", "subtitle": "Grow Better, Farm Smarter",
+        "category": "K.K Agro",
+        "narration": "কৃষিতে ভালো ফলনের জন্য জমির পরিচর্যা খুব গুরুত্বপূর্ণ। মাটির ধরন বুঝে ফসল নির্বাচন করুন। সময়মতো সেচ দিন, জমির আগাছা পরিষ্কার রাখুন এবং প্রয়োজন অনুযায়ী সুষম সার ব্যবহার করুন। রোগবালাই দেখা দিলে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন। সচেতন কৃষি চর্চায় ফলন বাড়ুক, কৃষক ভালো থাকুন।",
+        "caption": "কৃষকের জন্য সহজ কৃষি পরামর্শ। নিয়ম মেনে চাষ করুন, ভালো ফলন পান।",
+        "shots": [
+            ("lush green paddy field in Bangladesh countryside, agriculture photography", "ভালো ফসলের পরিকল্পনা"),
+            ("farmer checking healthy rice seedlings in green field, Bangladesh", "চারা ও জমির যত্ন"),
+            ("watering vegetable crops in fertile farm rows, agriculture scene", "সময়মতো সেচ"),
+            ("farmer inspecting crop leaves in sunny field, healthy agriculture", "রোগবালাই দেখলে পরামর্শ নিন"),
+        ],
+    },
+    "titi": {
+        "title": "TITI AND FRIENDS", "subtitle": "A Happy Little Elephant Story",
+        "category": "Titi",
+        "narration": "ছোট্ট হাতি টিটি আজ তার বন্ধুদের সঙ্গে গ্রামের বাগানে গেল। সেখানে তারা রঙিন প্রজাপতি দেখল, ফুলে পানি দিল আর একসঙ্গে খেলল। টিটি বন্ধুকে সাহায্য করল, আর সবাই মিলে আনন্দে দিন কাটাল। বন্ধুত্ব, দয়া আর ভাগাভাগি আমাদের প্রতিদিনকে সুন্দর করে তোলে।",
+        "caption": "টিটি আর বন্ধুদের নতুন মজার গল্প! ছোট্টদের সঙ্গে দেখে নিন।",
+        "shots": [
+            ("cute baby elephant cartoon character in colorful village garden, children's storybook illustration", "টিটি বাগানে গেল"),
+            ("cute baby elephant cartoon watching colorful butterflies, kids animation style", "প্রজাপতির সঙ্গে দেখা"),
+            ("two cute baby elephants watering flowers together, bright cartoon illustration", "বন্ধুকে সাহায্য"),
+            ("happy baby elephants playing in village garden, adorable kids cartoon", "বন্ধুত্ব সবার আনন্দ"),
+        ],
+    },
+    "business": {
+        "title": "SMALL BUSINESS IDEA", "subtitle": "Start Small, Grow Steady",
+        "category": "Business",
+        "narration": "কম পুঁজিতে ব্যবসা শুরু করতে চাইলে আগে এলাকার চাহিদা বুঝুন। এমন পণ্য বা সেবা বেছে নিন যার নিয়মিত ক্রেতা আছে। শুরুতে অল্প স্টক রাখুন, প্রতিটি খরচ লিখে রাখুন এবং লাভের একটি অংশ ব্যবসায় ফিরিয়ে দিন। ক্রেতার সঙ্গে ভালো ব্যবহার ও সঠিক হিসাবই দীর্ঘমেয়াদি ব্যবসার ভিত্তি।",
+        "caption": "ছোট ব্যবসার বাস্তবসম্মত আইডিয়া ও কাজের পরামর্শ।",
+        "shots": [
+            ("small local retail shop owner arranging products on shelves, Bangladesh small business", "এলাকার চাহিদা বুঝুন"),
+            ("entrepreneur writing business expenses in notebook calculator, desk", "খরচের হিসাব রাখুন"),
+            ("small business owner packing customer order, neat workspace", "ক্রেতার সেবা দিন"),
+            ("growing small shop with organized products, hopeful business scene", "ধীরে ধীরে ব্যবসা বাড়ান"),
+        ],
+    },
+}
 
-SHOTS = [
-    ("cute baby elephant cartoon character with big friendly eyes and a small school bag, standing in front of a tiny village school, warm morning light, children storybook illustration, bright colors, no text",
-     "Titi loved her little red ball"),
-    ("cute baby elephant holding a bright red ball in its trunk, smiling, village school playground, children storybook illustration, bright colors, no text",
-     "Her friend Mitu wanted to play"),
-    ("cute baby elephant looking thoughtful and a little sad, standing alone in a village school yard, children storybook illustration, soft colors, no text",
-     "Titi did not want to share"),
-    ("two cute baby elephants playing happily together with a red ball, village school, joyful, children storybook illustration, bright colors, no text",
-     "Sharing makes everyone happy"),
-]
+if CONTENT_TYPE not in CONTENT_PACKS:
+    raise ValueError("CONTENT_TYPE must be one of: islamic, moto, agro, titi, business")
 
-NARRATION = (
-    "একটা ছোট্ট হাতি, নাম টিটি। "
-    "টিটি স্কুলে যেত, আর তার ব্যাগে থাকত একটা লাল বল। "
-    "সেদিন স্কুলে বন্ধু মিতু বলল, টিটি, আমাকে বলটা দিবি? "
-    "টিটি প্রথমে বলল, না। "
-    "মিতু মন খারাপ করে চলে গেল। "
-    "তখন টিটি ভাবল, একা খেলার চেয়ে দুজনে খেলা অনেক মজার। "
-    "টিটি বলটা মিতুর হাতে দিল। "
-    "দুজনে মিলে খেলল, আর দুজনেই হাসল। "
-    "ভাগ করে নিলে আমরা সবাই খুশি থাকি।"
-)
+PACK = CONTENT_PACKS[CONTENT_TYPE]
+TITLE = PACK["title"]
+SUBTITLE = PACK["subtitle"]
+NARRATION = PACK["narration"]
+CAPTION = PACK["caption"]
+SHOTS = PACK["shots"]
+
 
 
 def log(m):
@@ -62,11 +110,12 @@ def run(cmd):
     return p.stdout
 
 
-def _free_image_urls(seed):
-    # Free, no API key, no billing. Only 2 quick tries before the PIL fallback.
+def _free_image_urls(seed, prompt):
+    # Free image source; keywords are specific to the selected content_type.
+    tags = urllib.parse.quote(",".join(prompt.lower().replace(",", " ").split()[:8]))
     return [
-        "https://loremflickr.com/%d/%d/elephant,cartoon,school?lock=%d" % (W, H, seed),
-        "https://loremflickr.com/%d/%d/baby,elephant?lock=%d" % (W, H, seed + 7),
+        "https://loremflickr.com/%d/%d/%s?lock=%d" % (W, H, tags, seed),
+        "https://loremflickr.com/%d/%d/%s?lock=%d" % (W, H, tags, seed + 7),
     ]
 
 def _download_image(url, path):
@@ -148,7 +197,7 @@ def draw_fallback(path, seed):
 def fetch_image(prompt, seed, path):
     last = "no source tried"
     deadline = time.time() + 40
-    for url in _free_image_urls(seed):
+    for url in _free_image_urls(seed, prompt):
         if time.time() > deadline:
             last = "deadline reached"
             break
@@ -388,7 +437,9 @@ def build():
     for i, (prompt, _) in enumerate(SHOTS):
         images.append(fetch_image(prompt, 1000 + i, os.path.join(OUT, "shot%d.jpg" % i)))
     voice = make_voice(NARRATION, os.path.join(OUT, "voice.mp3"))
-    video = build_video(images, voice, os.path.join(OUT, "titi.mp4"))
+    video = build_video(images, voice, os.path.join(OUT, CONTENT_TYPE + ".mp4"))
+    with open(os.path.join(OUT, "content.json"), "w", encoding="utf-8") as f:
+        json.dump({"content_type": CONTENT_TYPE, "title": TITLE, "script": NARRATION, "caption": CAPTION, "category": PACK["category"]}, f, ensure_ascii=False, indent=2)
     log("VIDEO_READY " + video + " (%.1f MB)" % (os.path.getsize(video) / 1048576.0))
     return video
 
@@ -402,9 +453,11 @@ def deliver():
         raise RuntimeError("MAKE_WEBHOOK_URL / MP4_URL missing")
     payload = {
         "job_id": JOB_ID,
+        "content_type": CONTENT_TYPE,
         "title": TITLE,
         "script": NARRATION,
-        "category": (os.environ.get("CATEGORY") or "Titi and Friends").strip(),
+        "caption": CAPTION,
+        "category": PACK["category"],
         "video_url": video_url,
     }
     log("Sending MP4 Release URL to Make; waiting for Blogger Draft response ...")
@@ -417,7 +470,7 @@ def deliver():
     if str(draft_info.get("status", "")).lower() != "draft" or not draft_info.get("post_id"):
         raise RuntimeError("Blogger Draft was not confirmed by Make: " + response.text[:500])
     log("Blogger Draft confirmed: " + str(draft_info.get("post_id")))
-    send_to_telegram(os.path.join(OUT, "titi.mp4"), draft_info)
+    send_to_telegram(os.path.join(OUT, CONTENT_TYPE + ".mp4"), draft_info)
     log("DONE — Blogger Draft created first; Telegram approval sent second")
 
 
