@@ -4,6 +4,7 @@ import sys
 import tempfile
 import types
 import unittest
+import wave
 from pathlib import Path
 from unittest import mock
 
@@ -108,6 +109,18 @@ class MakeVideoDeliveryTests(unittest.TestCase):
         caption = telegram_post.call_args.args[1]["caption"]
         self.assertIn("Blogger Draft: FAILED", caption)
         self.assertIn("Error: webhook error", caption)
+
+    def test_background_music_contains_soft_audio(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "music.wav"
+            make_video.make_background_music(str(path), 0.25)
+
+            with wave.open(str(path), "rb") as track:
+                self.assertEqual(track.getframerate(), 22050)
+                self.assertEqual(track.getnframes(), 5512)
+                samples = track.readframes(track.getnframes())
+
+        self.assertTrue(any(samples))
 
 
 if __name__ == "__main__":

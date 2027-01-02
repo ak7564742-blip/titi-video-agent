@@ -2,6 +2,8 @@
 """Titi and Friends - 1080x1920 short video, Bangla voice, English on-screen text."""
 
 import asyncio
+import array
+import hashlib
 import json
 import math
 import os
@@ -9,6 +11,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+import wave
 from datetime import date
 
 import requests
@@ -32,10 +35,10 @@ CONTENT_PACKS = {
         "narration": "আসসালামু আলাইকুম। জীবনের ব্যস্ততার মাঝেও আল্লাহকে স্মরণ করুন। প্রতিদিন একটু সময় নিয়ে নামাজ আদায় করুন, ভালো কথা বলুন এবং মানুষের উপকার করুন। মনে রাখবেন, ছোট একটি ভালো কাজও অনেক মূল্যবান। আল্লাহ আমাদের সবাইকে সঠিক পথে চলার তৌফিক দিন। আমিন।",
         "caption": "একটি ছোট ইসলামিক স্মরণিকা। ভালো লাগলে শেয়ার করুন।",
         "shots": [
-            ("peaceful mosque at sunrise, Islamic architecture, warm golden light, respectful serene scene", "আল্লাহকে স্মরণ করুন"),
-            ("prayer mat beside window with soft morning sunlight, peaceful spiritual atmosphere", "নামাজে প্রশান্তি"),
-            ("hands raised in dua, soft natural light, respectful Islamic devotional scene", "দোয়া করতে ভুলবেন না"),
-            ("sunrise over peaceful landscape, hopeful calm atmosphere", "ভালো কাজে এগিয়ে আসুন"),
+            ("peaceful mosque at sunrise, Islamic architecture, warm golden light, respectful serene scene", "Remember Allah"),
+            ("prayer mat beside window with soft morning sunlight, peaceful spiritual atmosphere", "Find peace in prayer"),
+            ("hands raised in dua, soft natural light, respectful Islamic devotional scene", "Make a sincere dua"),
+            ("sunrise over peaceful landscape, hopeful calm atmosphere", "Choose kindness each day"),
         ],
     },
     "moto": {
@@ -44,10 +47,10 @@ CONTENT_PACKS = {
         "narration": "আপনার গাড়ির যত্নে ব্যবহার করুন সঠিক অটো কেয়ার পণ্য। ভালো মানের কার শ্যাম্পু গাড়ি পরিষ্কার রাখতে সাহায্য করে। রেডিয়েটর কুল্যান্ট ইঞ্জিনের তাপমাত্রা নিয়ন্ত্রণে সহায়তা করে। নিয়মিত পরিচর্যা করুন, পণ্যের নির্দেশনা মেনে ব্যবহার করুন। বিস্তারিত জানতে Moto Clean-এর সঙ্গে যোগাযোগ করুন।",
         "caption": "গাড়ির সঠিক যত্নে Moto Clean অটো কেয়ার পণ্য। বিস্তারিত জানতে ইনবক্স করুন।",
         "shots": [
-            ("premium car shampoo bottle beside freshly washed glossy car, automotive product photography", "কার শ্যাম্পু"),
-            ("car radiator coolant bottle in clean automotive workshop, product commercial photo", "রেডিয়েটর কুল্যান্ট"),
-            ("mechanic applying car polish to shiny vehicle, professional detailing studio", "কার পলিশ"),
-            ("clean car in bright detailing bay, premium automotive care advertisement", "গাড়ির সঠিক যত্ন"),
+            ("premium car shampoo bottle beside freshly washed glossy car, automotive product photography", "Choose quality car shampoo"),
+            ("car radiator coolant bottle in clean automotive workshop, product commercial photo", "Check coolant regularly"),
+            ("mechanic applying car polish to shiny vehicle, professional detailing studio", "Polish with care"),
+            ("clean car in bright detailing bay, premium automotive care advertisement", "Follow product directions"),
         ],
     },
     "agro": {
@@ -56,10 +59,10 @@ CONTENT_PACKS = {
         "narration": "কৃষিতে ভালো ফলনের জন্য জমির পরিচর্যা খুব গুরুত্বপূর্ণ। মাটির ধরন বুঝে ফসল নির্বাচন করুন। সময়মতো সেচ দিন, জমির আগাছা পরিষ্কার রাখুন এবং প্রয়োজন অনুযায়ী সুষম সার ব্যবহার করুন। রোগবালাই দেখা দিলে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন। সচেতন কৃষি চর্চায় ফলন বাড়ুক, কৃষক ভালো থাকুন।",
         "caption": "কৃষকের জন্য সহজ কৃষি পরামর্শ। নিয়ম মেনে চাষ করুন, ভালো ফলন পান।",
         "shots": [
-            ("lush green paddy field in Bangladesh countryside, agriculture photography", "ভালো ফসলের পরিকল্পনা"),
-            ("farmer checking healthy rice seedlings in green field, Bangladesh", "চারা ও জমির যত্ন"),
-            ("watering vegetable crops in fertile farm rows, agriculture scene", "সময়মতো সেচ"),
-            ("farmer inspecting crop leaves in sunny field, healthy agriculture", "রোগবালাই দেখলে পরামর্শ নিন"),
+            ("lush green paddy field in Bangladesh countryside, agriculture photography", "Plan for healthy crops"),
+            ("farmer checking healthy rice seedlings in green field, Bangladesh", "Care for young seedlings"),
+            ("watering vegetable crops in fertile farm rows, agriculture scene", "Water at the right time"),
+            ("farmer inspecting crop leaves in sunny field, healthy agriculture", "Ask a local farm expert"),
         ],
     },
     "titi": {
@@ -68,10 +71,10 @@ CONTENT_PACKS = {
         "narration": "ছোট্ট হাতি টিটি আজ তার বন্ধুদের সঙ্গে গ্রামের বাগানে গেল। সেখানে তারা রঙিন প্রজাপতি দেখল, ফুলে পানি দিল আর একসঙ্গে খেলল। টিটি বন্ধুকে সাহায্য করল, আর সবাই মিলে আনন্দে দিন কাটাল। বন্ধুত্ব, দয়া আর ভাগাভাগি আমাদের প্রতিদিনকে সুন্দর করে তোলে।",
         "caption": "টিটি আর বন্ধুদের নতুন মজার গল্প! ছোট্টদের সঙ্গে দেখে নিন।",
         "shots": [
-            ("cute baby elephant cartoon character in colorful village garden, children's storybook illustration", "টিটি বাগানে গেল"),
-            ("cute baby elephant cartoon watching colorful butterflies, kids animation style", "প্রজাপতির সঙ্গে দেখা"),
-            ("two cute baby elephants watering flowers together, bright cartoon illustration", "বন্ধুকে সাহায্য"),
-            ("happy baby elephants playing in village garden, adorable kids cartoon", "বন্ধুত্ব সবার আনন্দ"),
+            ("cute baby elephant cartoon character in colorful village garden, children's storybook illustration", "Titi visits the village garden"),
+            ("cute baby elephant cartoon watching colorful butterflies, kids animation style", "A new friend needs help"),
+            ("two cute baby elephants watering flowers together, bright cartoon illustration", "Friends solve it together"),
+            ("happy baby elephants playing in village garden, adorable kids cartoon", "Kindness makes us stronger"),
         ],
     },
     "business": {
@@ -80,10 +83,10 @@ CONTENT_PACKS = {
         "narration": "কম পুঁজিতে ব্যবসা শুরু করতে চাইলে আগে এলাকার চাহিদা বুঝুন। এমন পণ্য বা সেবা বেছে নিন যার নিয়মিত ক্রেতা আছে। শুরুতে অল্প স্টক রাখুন, প্রতিটি খরচ লিখে রাখুন এবং লাভের একটি অংশ ব্যবসায় ফিরিয়ে দিন। ক্রেতার সঙ্গে ভালো ব্যবহার ও সঠিক হিসাবই দীর্ঘমেয়াদি ব্যবসার ভিত্তি।",
         "caption": "ছোট ব্যবসার বাস্তবসম্মত আইডিয়া ও কাজের পরামর্শ।",
         "shots": [
-            ("small local retail shop owner arranging products on shelves, Bangladesh small business", "এলাকার চাহিদা বুঝুন"),
-            ("entrepreneur writing business expenses in notebook calculator, desk", "খরচের হিসাব রাখুন"),
-            ("small business owner packing customer order, neat workspace", "ক্রেতার সেবা দিন"),
-            ("growing small shop with organized products, hopeful business scene", "ধীরে ধীরে ব্যবসা বাড়ান"),
+            ("small local retail shop owner arranging products on shelves, Bangladesh small business", "Understand local needs"),
+            ("entrepreneur writing business expenses in notebook calculator, desk", "Track every expense"),
+            ("small business owner packing customer order, neat workspace", "Serve every customer well"),
+            ("growing small shop with organized products, hopeful business scene", "Grow one step at a time"),
         ],
     },
 }
@@ -102,6 +105,7 @@ SHOTS = PACK["shots"]
 # 12 x 12 x 12 x 12 combinations provide far more than a year's worth of episodes.
 def make_daily_titi_story():
     day = date.today().timetuple().tm_yday - 1
+    run_variant = int(hashlib.sha256(JOB_ID.encode("utf-8")).hexdigest()[:8], 16)
     places = [
         ("village pond", "গ্রামের পুকুরপাড়ে"), ("bamboo garden", "বাঁশবাগানে"),
         ("school yard", "স্কুলের মাঠে"), ("mango orchard", "আমবাগানে"),
@@ -152,11 +156,11 @@ def make_daily_titi_story():
         ("listening to friends is important", "বন্ধুর কথা মন দিয়ে শোনা জরুরি"),
         ("working together makes us stronger", "একসঙ্গে থাকলে আমরা আরও শক্তিশালী")
     ]
-    place, place_bn = places[day % 12]
-    problem, problem_bn, resolve_bn = problems[(day // 12) % 12]
-    helper, helper_bn = helpers[(day // 144) % 12]
-    lesson, lesson_bn = lessons[(day // 1728) % 12]
-    title = "TITI'S NEW VILLAGE ADVENTURE " + date.today().strftime("%Y-%m-%d")
+    place, place_bn = places[(day + run_variant) % 12]
+    problem, problem_bn, resolve_bn = problems[(day // 12 + run_variant // 12) % 12]
+    helper, helper_bn = helpers[(day // 144 + run_variant // 144) % 12]
+    lesson, lesson_bn = lessons[(day // 1728 + run_variant // 1728) % 12]
+    title = "TITI'S VILLAGE ADVENTURE: " + place.upper()
     narration = (
         "ছোট্ট নীল হাতি টিটি আজ বন্ধু রিনি আর মিতুর সঙ্গে " + place_bn + " ঘুরতে গেল। "
         + problem_bn + "। টিটি ভয় না পেয়ে বন্ধুদের সঙ্গে কথা বলল। "
@@ -166,10 +170,10 @@ def make_daily_titi_story():
     )
     character = "cute baby light-blue elephant Titi wearing a bright green shirt, white rabbit Rini with pink bow, green parrot Mitu, consistent same characters"
     shots = [
-        (character + " arriving at " + place + " in a beautiful Bangladeshi village, Pixar-like 3D kids animation", "টিটি বন্ধুদের নিয়ে ঘুরতে গেল"),
-        (character + ", " + problem + ", expressive but gentle children's cartoon scene", problem_bn),
-        (character + " helping together, " + helper + ", warm friendly teamwork scene", helper_bn),
-        (character + " celebrating after solving the problem, joyful village scene, " + lesson, lesson_bn)
+        (character + " arriving at " + place + " in a beautiful Bangladeshi village, polished 3D kids animation", "Titi and friends explore " + place),
+        (character + ", " + problem + ", expressive but gentle children's cartoon scene", problem.capitalize()),
+        (character + " helping together, " + helper + ", warm friendly teamwork scene", helper.capitalize()),
+        (character + " celebrating after solving the problem, joyful village scene, " + lesson, lesson.capitalize())
     ]
     return title, "A Brand-New Story Every Day", narration, "টিটি আর বন্ধুদের আজকের নতুন অভিযান।", shots
 
@@ -178,7 +182,7 @@ if CONTENT_TYPE == "titi":
 
 
 def log(m):
-    print("[titi] " + str(m), flush=True)
+    print("[%s] %s" % (CONTENT_TYPE, m), flush=True)
 
 
 def run(cmd):
@@ -191,113 +195,254 @@ def run(cmd):
 
 
 def _free_image_urls(seed, prompt):
-    # Free image source; keywords are specific to the selected content_type.
-    tags = urllib.parse.quote(",".join(prompt.lower().replace(",", " ").split()[:8]))
+    style = (
+        prompt + ", polished 3D cartoon illustration, rich colors, soft cinematic "
+        "lighting, detailed friendly scene, portrait composition, no words, no logo"
+    )
+    encoded_prompt = urllib.parse.quote(style, safe="")
     return [
-        "https://loremflickr.com/%d/%d/%s?lock=%d" % (W, H, tags, seed),
-        "https://loremflickr.com/%d/%d/%s?lock=%d" % (W, H, tags, seed + 7),
+        "https://image.pollinations.ai/prompt/%s?width=768&height=1365&seed=%d&nologo=true&model=flux"
+        % (encoded_prompt, seed),
     ]
 
 def _download_image(url, path):
-    r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0 (titi-video-agent)"})
-    if r.status_code == 200 and len(r.content) > 15000:
+    r = requests.get(url, timeout=25, headers={"User-Agent": "Mozilla/5.0 (titi-video-agent)"})
+    content_type = r.headers.get("content-type", "").split(";", 1)[0].lower()
+    if r.status_code == 200 and content_type.startswith("image/") and len(r.content) > 15000:
         with open(path, "wb") as f:
             f.write(r.content)
         return True, "ok %d bytes" % len(r.content)
     return False, "HTTP %s / %s bytes" % (r.status_code, len(r.content))
 
-def draw_fallback(path, seed):
-    """Create a type-aware illustrated fallback; never show Titi art in other categories."""
+def _gradient_background(size, top, bottom):
     from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", size)
+    draw = ImageDraw.Draw(image)
+    for y in range(size[1]):
+        amount = y / max(1, size[1] - 1)
+        color = tuple(int(a + (b - a) * amount) for a, b in zip(top, bottom))
+        draw.line((0, y, size[0], y), fill=color)
+    return image
+
+
+def _draw_sphere(draw, box, fill, shade, outline):
+    x0, y0, x1, y1 = box
+    inset = max(4, int((x1 - x0) * 0.035))
+    draw.ellipse((x0 + 8, y0 + 18, x1 + 8, y1 + 18), fill=(28, 38, 48))
+    draw.ellipse(box, fill=outline)
+    draw.ellipse((x0 + inset, y0 + inset, x1 - inset, y1 - inset), fill=fill)
+    draw.ellipse((x0 + inset * 3, y0 + inset * 2, x1 - inset * 2, y1 - inset), fill=shade)
+    draw.ellipse(
+        (x0 + (x1 - x0) * 0.18, y0 + (y1 - y0) * 0.12,
+         x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.3),
+        fill=(235, 248, 255),
+    )
+
+
+def _draw_titi_friends(draw):
+    navy = (35, 65, 92)
+    blue = (100, 185, 245)
+    _draw_sphere(draw, (390, 900, 590, 1160), blue, (135, 205, 250), navy)
+    _draw_sphere(draw, (650, 900, 850, 1160), blue, (135, 205, 250), navy)
+    draw.ellipse((425, 950, 545, 1115), fill=(245, 145, 170))
+    draw.ellipse((695, 950, 815, 1115), fill=(245, 145, 170))
+    _draw_sphere(draw, (435, 850, 790, 1220), blue, (135, 205, 250), navy)
+    _draw_sphere(draw, (430, 1120, 800, 1580), blue, (120, 185, 235), navy)
+    draw.rounded_rectangle((455, 1280, 775, 1510), radius=75, fill=(26, 155, 75), outline=(22, 100, 57), width=12)
+    draw.rounded_rectangle((470, 1300, 755, 1400), radius=45, fill=(45, 190, 90))
+    draw.rounded_rectangle((480, 1500, 590, 1630), radius=48, fill=blue, outline=navy, width=10)
+    draw.rounded_rectangle((645, 1500, 755, 1630), radius=48, fill=blue, outline=navy, width=10)
+    trunk = [(635, 1085), (660, 1165), (655, 1230), (615, 1270), (575, 1255)]
+    draw.line(trunk, fill=navy, width=76, joint="curve")
+    draw.line(trunk, fill=(115, 195, 245), width=54, joint="curve")
+    for x in (570, 695):
+        draw.ellipse((x - 30, 1020, x + 30, 1100), fill=(255, 255, 250), outline=navy, width=5)
+        draw.ellipse((x - 8, 1040, x + 18, 1088), fill=(18, 30, 43))
+        draw.ellipse((x - 4, 1042, x + 5, 1054), fill="white")
+
+    # Rini's white fur and pink bow, plus Mitu's green feathers and yellow beak.
+    for box, fill in (((205, 1070, 280, 1370), (250, 250, 247)),
+                      ((300, 1060, 375, 1370), (250, 250, 247))):
+        draw.ellipse(box, fill=fill, outline=(115, 130, 145), width=8)
+    draw.ellipse((225, 1120, 260, 1320), fill=(245, 160, 180))
+    draw.ellipse((320, 1110, 355, 1320), fill=(245, 160, 180))
+    _draw_sphere(draw, (190, 1260, 400, 1545), (250, 250, 245), (230, 235, 240), (120, 135, 150))
+    _draw_sphere(draw, (205, 1135, 385, 1325), (250, 250, 245), (232, 236, 242), (120, 135, 150))
+    draw.ellipse((250, 1205, 270, 1240), fill=(35, 40, 50))
+    draw.ellipse((320, 1205, 340, 1240), fill=(35, 40, 50))
+    draw.polygon([(260, 1135), (220, 1095), (275, 1110), (295, 1070), (325, 1110), (370, 1095), (340, 1150), (300, 1165)],
+                 fill=(250, 90, 145), outline=(185, 55, 100))
+    _draw_sphere(draw, (820, 1170, 990, 1450), (55, 175, 85), (100, 210, 105), (32, 105, 65))
+    _draw_sphere(draw, (835, 1070, 990, 1240), (65, 185, 90), (125, 220, 115), (32, 105, 65))
+    draw.polygon([(925, 1160), (1010, 1195), (930, 1235)], fill=(255, 200, 30), outline=(170, 115, 20))
+    draw.ellipse((900, 1110, 938, 1150), fill="white")
+    draw.ellipse((914, 1120, 932, 1143), fill=(20, 35, 35))
+    draw.polygon([(860, 1430), (900, 1535), (835, 1480)], fill=(35, 130, 65))
+
+
+def draw_fallback(path, seed):
+    """Draw polished, type-specific illustrations when the free art source is down."""
+    from PIL import ImageDraw
     import random
-    random.seed(seed)
+
+    rng = random.Random(seed)
+    scene = (seed - 1000) % 4
     palettes = {
-        "agro": ((190, 224, 248), (75, 155, 85), (90, 125, 55)),
-        "moto": ((30, 38, 50), (205, 35, 45), (225, 225, 230)),
-        "islamic": ((18, 72, 68), (205, 175, 105), (235, 225, 195)),
-        "business": ((215, 230, 245), (45, 100, 155), (210, 165, 85)),
-        "titi": ((150, 210, 255), (70, 175, 95), (255, 190, 100)),
+        "agro": ((174, 218, 249), (245, 233, 190), (74, 145, 72)),
+        "moto": ((22, 42, 70), (115, 165, 195), (40, 45, 54)),
+        "islamic": ((17, 54, 86), (240, 183, 113), (18, 82, 77)),
+        "business": ((140, 205, 236), (255, 228, 176), (185, 128, 72)),
+        "titi": ((125, 196, 245), (226, 242, 255), (76, 158, 85)),
     }
-    sky, ground, accent = palettes[CONTENT_TYPE]
-    img = Image.new("RGB", (W, H), sky)
+    top, sky_end, ground = palettes[CONTENT_TYPE]
+    img = _gradient_background((W, H), top, sky_end)
     d = ImageDraw.Draw(img)
-    d.rectangle((0, 1120, W, H), fill=ground)
-    d.ellipse((760, 130, 980, 350), fill=(255, 220, 120))
-    for x in range(-100, W + 200, 260):
-        d.ellipse((x, 880, x + 420, 1330), fill=ground)
-    if CONTENT_TYPE == "agro":
-        # Rice rows, field plots and a farmer silhouette; no cartoon elephant.
-        for y in range(1180, H, 105):
-            d.line((0, y, W, y - 180), fill=(225, 235, 175), width=8)
-        d.ellipse((440, 760, 620, 940), fill=(120, 78, 48))
-        d.polygon([(390, 930), (680, 930), (730, 1450), (340, 1450)], fill=(185, 125, 65))
-        d.arc((380, 720, 680, 1010), 180, 360, fill=(55, 75, 45), width=28)
-        for x in range(80, 1000, 120):
-            d.line((x, 1500, x - 35, 1260), fill=(30, 105, 45), width=12)
-            d.ellipse((x - 75, 1260, x + 10, 1330), fill=(170, 195, 70))
-    elif CONTENT_TYPE == "moto":
-        d.rounded_rectangle((270, 700, 810, 1450), radius=75, fill=(235, 235, 230), outline=(25, 25, 30), width=18)
-        d.rectangle((310, 780, 770, 1110), fill=(185, 25, 40))
-        d.text((365, 900), "MOTO CLEAN", fill="white")
-        d.text((390, 1000), "AUTO CARE", fill="white")
-        d.ellipse((200, 1450, 880, 1580), fill=(20, 20, 25))
+    d.ellipse((750, 150, 1030, 430), fill=(255, 229, 155))
+    d.ellipse((790, 190, 990, 390), fill=(255, 245, 200))
+    for x, y, scale in ((100, 300, 1), (450, 180, 0.75), (800, 540, 0.9)):
+        cloud = (245, 250, 255)
+        d.ellipse((x, y + 40, x + 150 * scale, y + 120 * scale), fill=cloud)
+        d.ellipse((x + 45 * scale, y, x + 190 * scale, y + 125 * scale), fill=cloud)
+        d.ellipse((x + 105 * scale, y + 35, x + 250 * scale, y + 125 * scale), fill=cloud)
+
+    if CONTENT_TYPE == "titi":
+        d.polygon([(0, 1180), (220, 910), (470, 1170), (735, 870), (1080, 1160), (1080, H), (0, H)], fill=(104, 183, 112))
+        d.polygon([(0, 1310), (280, 1080), (540, 1340), (820, 1040), (1080, 1280), (1080, H), (0, H)], fill=(72, 152, 86))
+        d.polygon([(55, 1000), (250, 820), (450, 1000)], fill=(105, 73, 48), outline=(66, 54, 47))
+        d.rectangle((95, 1000, 410, 1235), fill=(219, 180, 115), outline=(111, 76, 49), width=10)
+        d.rectangle((205, 1080, 300, 1235), fill=(91, 61, 43))
+        d.rectangle((115, 1040, 180, 1100), fill=(145, 210, 232), outline=(111, 76, 49), width=7)
+        if scene == 0:
+            d.ellipse((0, 1390, W, 1800), fill=(74, 177, 201), outline=(230, 246, 232), width=12)
+            for x in range(90, 1030, 180):
+                y = rng.randint(1460, 1650)
+                d.arc((x, y, x + 120, y + 46), 0, 180, fill=(210, 246, 235), width=7)
+                d.ellipse((x + 40, y - 10, x + 82, y + 28), fill=(90, 185, 95))
+        elif scene == 1:
+            for x in range(80, 1040, 155):
+                d.line((x, 1710, x + rng.randint(-40, 40), 1430), fill=(38, 108, 48), width=10)
+                d.ellipse((x - 55, 1460, x + 5, 1515), fill=(246, 126, 118))
+                d.ellipse((x + 3, 1510, x + 62, 1565), fill=(252, 205, 92))
+        elif scene == 2:
+            for x in (70, 980):
+                d.rectangle((x - 22, 950, x + 22, 1510), fill=(111, 74, 43))
+                for dx, dy in ((-75, 0), (0, -85), (72, 12)):
+                    d.ellipse((x + dx - 90, 780 + dy, x + dx + 90, 990 + dy), fill=(48, 132, 65))
+                d.ellipse((x - 120, 910, x - 90, 940), fill=(249, 191, 69))
+                d.ellipse((x + 50, 860, x + 82, 892), fill=(249, 191, 69))
+        else:
+            d.polygon([(0, 1720), (230, 1440), (400, 1720)], fill=(170, 137, 82))
+            d.polygon([(1080, 1720), (835, 1410), (670, 1720)], fill=(170, 137, 82))
+            for x in range(90, 1000, 150):
+                d.ellipse((x, 1480 + x % 100, x + 62, 1542 + x % 100), fill=(255, 222, 105))
+        _draw_titi_friends(d)
     elif CONTENT_TYPE == "islamic":
-        d.rectangle((300, 820, 780, 1450), fill=(225, 210, 175))
-        d.arc((250, 600, 830, 1120), 180, 360, fill=accent, width=35)
-        d.rectangle((520, 520, 560, 840), fill=accent)
-        d.ellipse((470, 460, 610, 600), fill=accent)
-    elif CONTENT_TYPE == "business":
-        d.rectangle((180, 900, 900, 1500), fill=(225, 205, 165), outline=(75, 65, 50), width=14)
-        d.rectangle((260, 1030, 820, 1200), fill=accent)
-        d.text((340, 1080), "SMALL BUSINESS", fill=(30, 45, 60))
-        for x in (300, 480, 660):
-            d.rectangle((x, 1240, x + 120, 1420), fill=(245, 245, 235), outline=(80, 80, 80), width=6)
+        d.rectangle((0, 1120, W, H), fill=ground)
+        d.rectangle((215, 890, 865, 1480), fill=(238, 219, 176), outline=(125, 96, 59), width=12)
+        d.pieslice((330, 580, 750, 1110), 180, 360, fill=(31, 123, 111), outline=(225, 188, 108), width=12)
+        d.rectangle((330, 845, 750, 1010), fill=(31, 123, 111))
+        for x in (130, 880):
+            d.rectangle((x, 610, x + 75, 1430), fill=(236, 217, 171), outline=(125, 96, 59), width=9)
+            d.polygon([(x - 10, 610), (x + 37, 500), (x + 85, 610)], fill=(31, 123, 111), outline=(225, 188, 108))
+            d.rectangle((x + 15, 700, x + 60, 780), fill=(36, 111, 101))
+            d.rectangle((x + 15, 920, x + 60, 1000), fill=(36, 111, 101))
+        d.pieslice((490, 1090, 590, 1330), 180, 360, fill=(36, 111, 101))
+        d.rectangle((490, 1210, 590, 1330), fill=(36, 111, 101))
+        for x in range(285, 820, 90):
+            d.ellipse((x, 1010, x + 32, 1042), fill=(255, 220, 125))
+        d.ellipse((820, 300, 950, 430), fill=(255, 225, 140))
+        d.ellipse((865, 275, 985, 395), fill=top)
+        for _ in range(28):
+            x, y = rng.randint(35, 1040), rng.randint(140, 590)
+            d.ellipse((x, y, x + 8, y + 8), fill=(255, 247, 215))
+    elif CONTENT_TYPE == "moto":
+        d.rectangle((0, 1210, W, H), fill=(47, 57, 72))
+        for x in range(0, W, 180):
+            d.line((x, 1210, x - 125, H), fill=(68, 80, 96), width=8)
+        if scene in (0, 3):
+            d.ellipse((180, 1250, 420, 1535), fill=(15, 22, 31))
+            d.ellipse((670, 1250, 910, 1535), fill=(15, 22, 31))
+            d.polygon([(120, 1330), (270, 1130), (675, 1120), (915, 1325), (970, 1450), (75, 1450)],
+                      fill=(198, 35, 52), outline=(55, 30, 38))
+            d.polygon([(315, 1160), (650, 1150), (790, 1300), (230, 1300)], fill=(124, 197, 224))
+            d.line((180, 1380, 850, 1380), fill=(255, 143, 111), width=14)
+            d.ellipse((105, 1315, 180, 1365), fill=(255, 240, 150))
+            d.ellipse((890, 1315, 960, 1365), fill=(255, 240, 150))
+        bottle_x = 410 if scene in (1, 2) else 770
+        d.rounded_rectangle((bottle_x + 82, 770, bottle_x + 212, 875), radius=20, fill=(219, 230, 236))
+        d.rounded_rectangle((bottle_x, 850, bottle_x + 300, 1400), radius=55, fill=(225, 42, 53), outline=(106, 28, 38), width=14)
+        d.rounded_rectangle((bottle_x + 28, 990, bottle_x + 272, 1245), radius=24, fill=(244, 244, 235))
+        d.text((bottle_x + 47, 1050), "MOTO", fill=(30, 46, 64))
+        d.text((bottle_x + 45, 1120), "CLEAN", fill=(30, 46, 64))
+        d.ellipse((bottle_x + 24, 875, bottle_x + 90, 1000), fill=(255, 255, 255))
+    elif CONTENT_TYPE == "agro":
+        d.polygon([(0, 1000), (300, 720), (570, 1050), (850, 680), (1080, 960), (1080, H), (0, H)], fill=(102, 171, 106))
+        d.rectangle((0, 1250, W, H), fill=(76, 143, 73))
+        for y in range(1280, 1900, 100):
+            d.line((0, y, W, y - 240), fill=(184, 203, 108), width=8)
+            for x in range(75, 1080, 130):
+                d.line((x, y + 35, x - 28, y - 22), fill=(44, 107, 53), width=7)
+                d.ellipse((x - 48, y - 40, x - 6, y - 18), fill=(233, 206, 112))
+        d.ellipse((420, 810, 660, 1060), fill=(129, 83, 55))
+        d.arc((355, 760, 725, 1010), 180, 360, fill=(194, 147, 82), width=48)
+        d.rounded_rectangle((380, 1030, 700, 1510), radius=80, fill=(190, 126, 67), outline=(91, 64, 45), width=12)
+        d.line((420, 1160, 260, 1360), fill=(129, 83, 55), width=55)
+        d.line((650, 1160, 800, 1360), fill=(129, 83, 55), width=55)
+        if scene == 2:
+            d.line((800, 1360, 980, 1610), fill=(100, 168, 230), width=22)
+            for y in range(1460, 1740, 55):
+                d.arc((870, y, 1080, y + 70), 190, 350, fill=(135, 205, 240), width=8)
+        else:
+            for x in (135, 880):
+                d.ellipse((x, 1080, x + 120, 1185), fill=(255, 222, 130))
     else:
-        # Titi-only baby elephant silhouette.
-        body = (115, 185, 245)
-        d.ellipse((620, 1190, 1000, 1570), fill=body)
-        d.ellipse((580, 1080, 850, 1370), fill=body)
-        d.ellipse((560, 1090, 680, 1220), fill=(80, 145, 205))
-        d.arc((730, 1210, 900, 1450), 260, 90, fill=(80, 145, 205), width=45)
-        d.rounded_rectangle((690, 1330, 940, 1480), radius=35, fill=(45, 180, 85))
-        d.ellipse((700, 1150, 750, 1200), fill="white")
-        d.ellipse((720, 1165, 740, 1185), fill=(25, 35, 45))
-    img.save(path, "JPEG", quality=92)
+        d.rectangle((0, 1150, W, H), fill=(172, 129, 82))
+        d.rectangle((105, 700, 975, 1510), fill=(242, 218, 170), outline=(97, 71, 51), width=14)
+        d.rectangle((145, 840, 935, 1350), fill=(65, 90, 105))
+        for i in range(7):
+            x0 = 155 + i * 112
+            color = ((210, 80, 75), (242, 185, 65), (85, 155, 115), (100, 155, 205))[i % 4]
+            d.rectangle((x0, 730, x0 + 112, 850), fill=color)
+            d.line((x0, 850, x0 + 112, 850), fill=(255, 245, 220), width=10)
+        for shelf_y in (1000, 1180):
+            d.rectangle((180, shelf_y, 900, shelf_y + 20), fill=(206, 173, 125))
+            for x in range(220, 860, 130):
+                d.rounded_rectangle((x, shelf_y - 105, x + 75, shelf_y), radius=12,
+                                    fill=rng.choice(((235, 106, 77), (91, 164, 119), (244, 190, 78))))
+        d.rectangle((425, 1320, 650, 1505), fill=(104, 70, 50))
+        d.rectangle((470, 1360, 605, 1415), fill=(247, 225, 167))
+        d.text((475, 1370), "SHOP", fill=(53, 78, 94))
+
+    img.save(path, "JPEG", quality=94, optimize=True)
     return path
 
 def fetch_image(prompt, seed, path):
+    if CONTENT_TYPE == "titi":
+        log("drawing consistent Titi and friends illustration -> %s" % path)
+        return draw_fallback(path, seed)
+
     last = "no source tried"
-    deadline = time.time() + 40
     for url in _free_image_urls(seed, prompt):
-        if time.time() > deadline:
-            last = "deadline reached"
-            break
         try:
-            log("image %s -> %s" % (path, url))
+            log("image %s -> free 3D-art source" % path)
             ok, info = _download_image(url, path)
             if ok:
                 return path
             last = info
-        except Exception as e:
+        except requests.RequestException as e:
             last = str(e)
-    log("free image sources failed (%s) - using PIL fallback" % last)
-    try:
-        return draw_fallback(path, seed)
-    except Exception as e:
-        log("PIL fallback failed: %s" % e)
-    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-         "-f", "lavfi", "-i", "color=c=0x7AC470:s=%dx%d" % (W, H),
-         "-frames:v", "1", path])
-    return path
+    log("free 3D-art source unavailable (%s); drawing a polished local scene" % last)
+    return draw_fallback(path, seed)
 
 # Keep each content type on its own Bengali voice profile. Never use Titi's
 # children's-story voice for agriculture, automotive, Islamic or business videos.
 VOICE_PROFILES = {
-    "agro": ("bn-IN-BashkarNeural", "+0%", "+0Hz"),
-    "titi": ("bn-IN-TanishaaNeural", "+8%", "+2Hz"),
-    "moto": ("bn-BD-NabanitaNeural", "-2%", "-2Hz"),
-    "islamic": ("bn-BD-PradeepNeural", "-4%", "-3Hz"),
-    "business": ("bn-BD-PradeepNeural", "+2%", "+0Hz"),
+    "agro": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
+    "titi": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
+    "moto": ("bn-BD-PradeepNeural", "+0%", "+0Hz"),
+    "islamic": ("bn-BD-PradeepNeural", "+0%", "+0Hz"),
+    "business": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
 }
 
 def _edge_tts(text, path):
@@ -315,13 +460,6 @@ def _gtts(text, path):
 
     gTTS(text=text, lang="bn", slow=False).save(path)
     return os.path.exists(path) and os.path.getsize(path) > 2000
-
-
-def _silent_voice(path, seconds=28.0):
-    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-         "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
-         "-t", "%.2f" % seconds, path])
-    return path
 
 
 def make_voice(text, path):
@@ -343,8 +481,7 @@ def make_voice(text, path):
     except Exception as e:
         log("gTTS failed: %s" % e)
 
-    log("all TTS failed - using a silent track so the video still renders")
-    return _silent_voice(path)
+    raise RuntimeError("Bangla TTS failed; refusing to render a video without narration")
 
 def audio_duration(path):
     out = subprocess.run(
@@ -355,12 +492,43 @@ def audio_duration(path):
     return float(out or 0)
 
 
+def make_background_music(path, duration):
+    sample_rate = 22050
+    progression = (
+        (130.81, 164.81, 196.00, 261.63),
+        (98.00, 146.83, 196.00, 246.94),
+        (110.00, 164.81, 220.00, 261.63),
+        (87.31, 130.81, 174.61, 220.00),
+    )
+    frame_count = int(sample_rate * duration)
+    pcm = array.array("h")
+    for frame in range(frame_count):
+        t = frame / sample_rate
+        chord = progression[int(t / 6.0) % len(progression)]
+        pad = sum(math.sin(2 * math.pi * hz * t) for hz in chord) * 0.045
+        beat = int(t / 1.5)
+        age = t - beat * 1.5
+        note = chord[1 + (beat % 3)]
+        pluck = math.sin(2 * math.pi * note * t) * math.exp(-3.2 * age) * 0.035
+        fade = min(1.0, t / 1.5, max(0.0, duration - t) / 1.5)
+        sample = max(-0.32, min(0.32, (pad + pluck) * fade))
+        pcm.append(int(sample * 32767))
+
+    with wave.open(path, "wb") as track:
+        track.setnchannels(1)
+        track.setsampwidth(2)
+        track.setframerate(sample_rate)
+        track.writeframes(pcm.tobytes())
+    return path
+
+
 def build_video(images, voice, out_path):
     dur = audio_duration(voice)
     target = max(25.0, min(30.0, float(math.ceil(dur))))
     seg = target / len(images)
     frames = max(1, int(round(seg * FPS)))
     log("audio %.1fs -> target %.1fs, %d shots x %.1fs" % (dur, target, len(images), seg))
+    music = make_background_music(os.path.join(OUT, "background.wav"), target)
 
     # All on-screen text goes through textfile= so no colon, quote or comma
     # inside the text can ever break the ffmpeg filtergraph.
@@ -381,18 +549,18 @@ def build_video(images, voice, out_path):
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     for img in images:
         cmd += ["-i", img]
-    cmd += ["-i", voice]
+    cmd += ["-i", voice, "-i", music]
 
     parts = []
     for i in range(len(images)):
         parts.append(
             "[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,"
             "crop=%d:%d,setsar=1,"
-            "zoompan=z='min(zoom+0.0012,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            "zoompan=z='min(zoom+0.0007,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
             ":d=%d:s=%dx%d:fps=%d,"
-            "drawtext=fontfile=%s:textfile=%s:fontcolor=white:fontsize=46:"
-            "borderw=4:bordercolor=black@0.85:box=1:boxcolor=black@0.62:boxborderw=18:x=(w-text_w)/2:y=h-320[v%d]"
-            % (i, W, H, W, H, frames, W, H, FPS, FONT_BN, line_files[i], i)
+            "drawtext=fontfile=%s:textfile=%s:fontcolor=white:fontsize=42:"
+            "borderw=4:bordercolor=black@0.85:box=1:boxcolor=black@0.62:boxborderw=18:x=(w-text_w)/2:y=h-245[v%d]"
+            % (i, W, H, W, H, frames, W, H, FPS, FONT, line_files[i], i)
         )
 
     concat_in = "".join("[v%d]" % i for i in range(len(images)))
@@ -404,16 +572,23 @@ def build_video(images, voice, out_path):
         "borderw=4:bordercolor=black@0.75:x=(w-text_w)/2:y=250[vo]"
         % (FONT, title_file, FONT, sub_file)
     )
+    voice_index = len(images)
+    music_index = voice_index + 1
+    parts.append(
+        "[%d:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];"
+        "[%d:a]volume=0.22[music];"
+        "[voice][music]amix=inputs=2:duration=longest:dropout_transition=1:"
+        "normalize=0,apad[aout]" % (voice_index, music_index)
+    )
 
     cmd += [
         "-filter_complex", ";".join(parts),
         "-map", "[vo]",
-        "-map", "%d:a" % len(images),
-        "-af", "apad",
+        "-map", "[aout]",
         "-t", "%.2f" % target,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
         "-pix_fmt", "yuv420p", "-r", str(FPS),
-        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
         "-movflags", "+faststart",
         out_path,
     ]
@@ -524,8 +699,9 @@ def send_to_telegram(video_path, draft_info=None, draft_error=None):
 def build():
     os.makedirs(OUT, exist_ok=True)
     images = []
+    seed_base = int(hashlib.sha256(JOB_ID.encode("utf-8")).hexdigest()[:8], 16) % 10000000
     for i, (prompt, _) in enumerate(SHOTS):
-        images.append(fetch_image(prompt, 1000 + i, os.path.join(OUT, "shot%d.jpg" % i)))
+        images.append(fetch_image(prompt, 1000 + seed_base * len(SHOTS) + i, os.path.join(OUT, "shot%d.jpg" % i)))
     voice = make_voice(NARRATION, os.path.join(OUT, "voice.mp3"))
     video = build_video(images, voice, os.path.join(OUT, CONTENT_TYPE + ".mp4"))
     with open(os.path.join(OUT, "content.json"), "w", encoding="utf-8") as f:

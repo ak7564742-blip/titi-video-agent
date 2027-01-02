@@ -24,6 +24,11 @@ The delivery step requests a Blogger draft only. If draft creation fails, it
 still sends the video to Telegram and labels the message `Blogger Draft: FAILED`;
 public publishing is not performed by this workflow.
 
+Videos use category-specific illustrated scenes, English scene captions,
+gentle zoom motion, normalized Bengali narration, and a quiet generated music
+bed. Titi scenes use a consistent blue elephant in a green shirt with Rini
+and Mitu; other categories never reuse Titi artwork.
+
 ## Output
 
 Each run uploads an artifact named `video-<job_id>` containing `out/titi-<job_id>.mp4`.
