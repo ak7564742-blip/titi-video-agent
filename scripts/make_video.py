@@ -207,74 +207,63 @@ def _download_image(url, path):
     return False, "HTTP %s / %s bytes" % (r.status_code, len(r.content))
 
 def draw_fallback(path, seed):
-    """Draw a 1080x1920 village-school scene with PIL. Needs no network at all."""
+    """Create a type-aware illustrated fallback; never show Titi art in other categories."""
     from PIL import Image, ImageDraw
-
-    img = Image.new("RGB", (W, H), (232, 246, 255))
+    import random
+    random.seed(seed)
+    palettes = {
+        "agro": ((190, 224, 248), (75, 155, 85), (90, 125, 55)),
+        "moto": ((30, 38, 50), (205, 35, 45), (225, 225, 230)),
+        "islamic": ((18, 72, 68), (205, 175, 105), (235, 225, 195)),
+        "business": ((215, 230, 245), (45, 100, 155), (210, 165, 85)),
+        "titi": ((150, 210, 255), (70, 175, 95), (255, 190, 100)),
+    }
+    sky, ground, accent = palettes[CONTENT_TYPE]
+    img = Image.new("RGB", (W, H), sky)
     d = ImageDraw.Draw(img)
-    horizon = 1240
-
-    sky_top = (118, 196, 255)
-    sky_bot = (238, 249, 255)
-    for y in range(0, horizon):
-        t = y / float(horizon)
-        d.line([(0, y), (W, y)], fill=(
-            int(sky_top[0] + (sky_bot[0] - sky_top[0]) * t),
-            int(sky_top[1] + (sky_bot[1] - sky_top[1]) * t),
-            int(sky_top[2] + (sky_bot[2] - sky_top[2]) * t)))
-
-    d.ellipse([760, 150, 980, 370], fill=(255, 214, 102))
-    for cx, cy, s in [(180, 300, 1.0), (520, 200, 0.8), (900, 470, 0.7)]:
-        d.ellipse([cx - 90 * s, cy - 40 * s, cx + 90 * s, cy + 40 * s], fill=(255, 255, 255))
-        d.ellipse([cx - 40 * s, cy - 75 * s, cx + 60 * s, cy + 30 * s], fill=(255, 255, 255))
-        d.ellipse([cx + 20 * s, cy - 55 * s, cx + 120 * s, cy + 30 * s], fill=(255, 255, 255))
-
-    d.ellipse([-260, 1020, 520, 1420], fill=(150, 205, 140))
-    d.ellipse([560, 1060, 1340, 1440], fill=(134, 196, 126))
-
-    d.rectangle([0, horizon, W, H], fill=(122, 196, 116))
-    d.rectangle([0, horizon, W, horizon + 26], fill=(104, 178, 100))
-    d.polygon([(430, H), (650, H), (600, horizon), (480, horizon)], fill=(226, 208, 170))
-
-    d.rectangle([250, 830, 830, horizon], fill=(255, 240, 208))
-    d.rectangle([250, 830, 830, 872], fill=(240, 222, 186))
-    d.polygon([(200, 840), (540, 660), (880, 840)], fill=(214, 92, 80), outline=(178, 70, 60), width=8)
-
-    d.rectangle([490, 1060, 590, horizon], fill=(150, 96, 60))
-    d.ellipse([566, 1150, 584, 1168], fill=(255, 214, 102))
-    for wx in (310, 660):
-        d.rectangle([wx, 930, wx + 120, 1050], fill=(150, 210, 245))
-        d.rectangle([wx, 930, wx + 120, 1050], outline=(120, 96, 70), width=8)
-        d.line([(wx + 60, 930), (wx + 60, 1050)], fill=(120, 96, 70), width=6)
-        d.line([(wx, 990), (wx + 120, 990)], fill=(120, 96, 70), width=6)
-
-    d.line([(540, 660), (540, 520)], fill=(120, 96, 70), width=10)
-    d.polygon([(540, 520), (700, 560), (540, 600)], fill=(240, 120, 90))
-
-    d.rectangle([120, 1080, 176, horizon], fill=(140, 96, 62))
-    for cx, cy, rr in [(148, 1040, 110), (78, 1100, 84), (218, 1100, 84)]:
-        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(96, 176, 96))
-
-    body = (125, 190, 245)
-    dark = (75, 145, 205)
-    d.ellipse([700, 1330, 1000, 1560], fill=body)
-    for lx in (740, 820, 900, 950):
-        d.rectangle([lx, 1500, lx + 46, 1620], fill=dark)
-    d.ellipse([660, 1290, 860, 1470], fill=body)
-    d.ellipse([618, 1290, 722, 1402], fill=dark)
-    d.ellipse([788, 1290, 892, 1402], fill=dark)
-    d.ellipse([700, 1400, 762, 1560], fill=body)
-    # Titi wears a bright green shirt; never render a grey elephant or yellow shirt.
-    d.rounded_rectangle([760, 1400, 950, 1510], radius=28, fill=(45, 180, 85))
-    d.ellipse([692, 1520, 770, 1584], fill=body)
-    d.ellipse([712, 1340, 742, 1374], fill=(40, 40, 48))
-    d.ellipse([719, 1347, 731, 1359], fill=(255, 255, 255))
-    d.ellipse([960, 1560, 1060, 1660], fill=(226, 62, 62))
-    d.ellipse([985, 1580, 1015, 1610], fill=(255, 150, 150))
-
+    d.rectangle((0, 1120, W, H), fill=ground)
+    d.ellipse((760, 130, 980, 350), fill=(255, 220, 120))
+    for x in range(-100, W + 200, 260):
+        d.ellipse((x, 880, x + 420, 1330), fill=ground)
+    if CONTENT_TYPE == "agro":
+        # Rice rows, field plots and a farmer silhouette; no cartoon elephant.
+        for y in range(1180, H, 105):
+            d.line((0, y, W, y - 180), fill=(225, 235, 175), width=8)
+        d.ellipse((440, 760, 620, 940), fill=(120, 78, 48))
+        d.polygon([(390, 930), (680, 930), (730, 1450), (340, 1450)], fill=(185, 125, 65))
+        d.arc((380, 720, 680, 1010), 180, 360, fill=(55, 75, 45), width=28)
+        for x in range(80, 1000, 120):
+            d.line((x, 1500, x - 35, 1260), fill=(30, 105, 45), width=12)
+            d.ellipse((x - 75, 1260, x + 10, 1330), fill=(170, 195, 70))
+    elif CONTENT_TYPE == "moto":
+        d.rounded_rectangle((270, 700, 810, 1450), radius=75, fill=(235, 235, 230), outline=(25, 25, 30), width=18)
+        d.rectangle((310, 780, 770, 1110), fill=(185, 25, 40))
+        d.text((365, 900), "MOTO CLEAN", fill="white")
+        d.text((390, 1000), "AUTO CARE", fill="white")
+        d.ellipse((200, 1450, 880, 1580), fill=(20, 20, 25))
+    elif CONTENT_TYPE == "islamic":
+        d.rectangle((300, 820, 780, 1450), fill=(225, 210, 175))
+        d.arc((250, 600, 830, 1120), 180, 360, fill=accent, width=35)
+        d.rectangle((520, 520, 560, 840), fill=accent)
+        d.ellipse((470, 460, 610, 600), fill=accent)
+    elif CONTENT_TYPE == "business":
+        d.rectangle((180, 900, 900, 1500), fill=(225, 205, 165), outline=(75, 65, 50), width=14)
+        d.rectangle((260, 1030, 820, 1200), fill=accent)
+        d.text((340, 1080), "SMALL BUSINESS", fill=(30, 45, 60))
+        for x in (300, 480, 660):
+            d.rectangle((x, 1240, x + 120, 1420), fill=(245, 245, 235), outline=(80, 80, 80), width=6)
+    else:
+        # Titi-only baby elephant silhouette.
+        body = (115, 185, 245)
+        d.ellipse((620, 1190, 1000, 1570), fill=body)
+        d.ellipse((580, 1080, 850, 1370), fill=body)
+        d.ellipse((560, 1090, 680, 1220), fill=(80, 145, 205))
+        d.arc((730, 1210, 900, 1450), 260, 90, fill=(80, 145, 205), width=45)
+        d.rounded_rectangle((690, 1330, 940, 1480), radius=35, fill=(45, 180, 85))
+        d.ellipse((700, 1150, 750, 1200), fill="white")
+        d.ellipse((720, 1165, 740, 1185), fill=(25, 35, 45))
     img.save(path, "JPEG", quality=92)
     return path
-
 
 def fetch_image(prompt, seed, path):
     last = "no source tried"
