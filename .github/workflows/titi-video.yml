@@ -1,6 +1,10 @@
 name: titi-video
 
 on:
+  schedule:
+    - cron: '0 2 * * *'   # 8:00 AM Asia/Dhaka
+    - cron: '0 6 * * *'   # 12:00 PM Asia/Dhaka
+    - cron: '0 13 * * *'  # 7:00 PM Asia/Dhaka
   workflow_dispatch:
     inputs:
       job_id:
