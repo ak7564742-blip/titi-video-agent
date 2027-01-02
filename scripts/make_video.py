@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+from datetime import date
 
 import requests
 import edge_tts
@@ -20,6 +21,7 @@ JOB_ID = (os.environ.get("JOB_ID") or "manual").strip()
 W, H, FPS = 1080, 1920, 30
 OUT = "build"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_BN = "/usr/share/fonts/truetype/noto/NotoSansBengali-Bold.ttf"
 
 CONTENT_TYPE = (os.environ.get("CONTENT_TYPE") or "titi").strip().lower()
 
@@ -96,6 +98,83 @@ NARRATION = PACK["narration"]
 CAPTION = PACK["caption"]
 SHOTS = PACK["shots"]
 
+# Titi episode generator: date-indexed combinations create a fresh plot every day.
+# 12 x 12 x 12 x 12 combinations provide far more than a year's worth of episodes.
+def make_daily_titi_story():
+    day = date.today().timetuple().tm_yday - 1
+    places = [
+        ("village pond", "গ্রামের পুকুরপাড়ে"), ("bamboo garden", "বাঁশবাগানে"),
+        ("school yard", "স্কুলের মাঠে"), ("mango orchard", "আমবাগানে"),
+        ("rice field path", "ধানখেতের পথে"), ("village bridge", "ছোট সেতুর কাছে"),
+        ("flower garden", "ফুলের বাগানে"), ("rainy village lane", "বৃষ্টিভেজা পথে"),
+        ("market square", "গ্রামের বাজারে"), ("boat landing", "নৌকার ঘাটে"),
+        ("vegetable patch", "সবজির ক্ষেতে"), ("forest edge", "বনের ধারে")
+    ]
+    problems = [
+        ("a little duckling is stuck in soft mud", "একটি হাঁসের ছানা কাদায় আটকে গেল", "হাঁসের ছানাটিকে নিরাপদে বের করা"),
+        ("the friends find a lost school bag", "একটি হারানো স্কুলব্যাগ পাওয়া গেল", "ব্যাগটি তার মালিকের কাছে ফিরিয়ে দেওয়া"),
+        ("a tiny plant is bending in the hot sun", "রোদে ছোট্ট গাছটি নুয়ে পড়ল", "গাছটিকে পানি দিয়ে বাঁচানো"),
+        ("a paper boat is trapped under a bridge", "কাগজের নৌকাটি সেতুর নিচে আটকে গেল", "নৌকাটি সাবধানে উদ্ধার করা"),
+        ("the path is blocked by fallen branches", "পথে ডালপালা পড়ে রাস্তা বন্ধ হলো", "সবাই মিলে পথ পরিষ্কার করা"),
+        ("a baby bird cannot find its nest", "পাখির ছানাটি বাসা খুঁজে পাচ্ছিল না", "ছানাটিকে বাসায় পৌঁছে দেওয়া"),
+        ("the friends' picnic basket tips over", "পিকনিকের ঝুড়ি উল্টে গেল", "খাবার গুছিয়ে ভাগ করে নেওয়া"),
+        ("a neighbour's water pot is too heavy", "প্রতিবেশীর পানির কলসিটি ভারী ছিল", "কলসিটি বহন করতে সাহায্য করা"),
+        ("a kite is caught in a low tree", "ঘুড়িটি গাছের নিচু ডালে আটকাল", "নিরাপদে ঘুড়িটি নামানো"),
+        ("the garden flowers are thirsty", "বাগানের ফুলগুলো পানির অভাবে শুকাচ্ছিল", "ফুলগুলোতে পানি দেওয়া"),
+        ("a turtle is facing the wrong way", "কচ্ছপটি পথ হারিয়ে ফেলল", "কচ্ছপটিকে সঠিক পথে সাহায্য করা"),
+        ("the friends hear a kitten meowing", "বন্ধুরা বিড়ালছানার ডাক শুনল", "বিড়ালছানাটিকে নিরাপদে সাহায্য করা")
+    ]
+    helpers = [
+        ("Rini the white rabbit brings a small basket", "রিনি ছোট্ট ঝুড়ি নিয়ে এল"),
+        ("Mitu the green parrot spots the solution from above", "মিতু ওপর থেকে উপায়টি খুঁজে পেল"),
+        ("Kachhu the turtle shows a safe path", "কচ্ছপ বন্ধু নিরাপদ পথ দেখাল"),
+        ("Rini and Mitu work together", "রিনি আর মিতু একসঙ্গে কাজ করল"),
+        ("all the village friends join in", "গ্রামের বন্ধুরা সবাই এগিয়ে এল"),
+        ("a kind farmer lends a helping hand", "একজন দয়ালু কৃষক সাহায্য করলেন"),
+        ("Titi asks everyone to take turns", "টিটি সবাইকে পালা করে কাজ করতে বলল"),
+        ("the friends make a simple plan", "বন্ধুরা মিলে সহজ পরিকল্পনা করল"),
+        ("Mitu calls the nearby friends", "মিতু কাছের বন্ধুদের ডেকে আনল"),
+        ("Rini finds a gentle solution", "রিনি বুদ্ধি করে সহজ সমাধান বের করল"),
+        ("Kachhu patiently guides everyone", "কচ্ছপ বন্ধু ধীরে ধীরে পথ দেখাল"),
+        ("Titi encourages the smallest friend", "টিটি ছোট্ট বন্ধুটিকে সাহস দিল")
+    ]
+    lessons = [
+        ("kindness makes every day brighter", "সাহায্য করলে সবার মন ভালো হয়"),
+        ("teamwork can solve big problems", "একসঙ্গে কাজ করলে কঠিন কাজও সহজ হয়"),
+        ("we should care for nature", "প্রকৃতির যত্ন নেওয়া আমাদের দায়িত্ব"),
+        ("sharing brings happiness", "ভাগ করে নিলে আনন্দ বাড়ে"),
+        ("patience helps us find answers", "ধৈর্য ধরলে সমাধান পাওয়া যায়"),
+        ("friends should never leave anyone behind", "বন্ধুকে কখনো একা ফেলে রাখা উচিত নয়"),
+        ("small acts of help matter", "ছোট্ট সাহায্যও অনেক বড়"),
+        ("we must keep our village clean", "আমাদের গ্রাম পরিষ্কার রাখা দরকার"),
+        ("everyone deserves care and respect", "সবাই যত্ন আর সম্মান পাওয়ার যোগ্য"),
+        ("being brave means helping safely", "সাহস মানে নিরাপদে সাহায্য করা"),
+        ("listening to friends is important", "বন্ধুর কথা মন দিয়ে শোনা জরুরি"),
+        ("working together makes us stronger", "একসঙ্গে থাকলে আমরা আরও শক্তিশালী")
+    ]
+    place, place_bn = places[day % 12]
+    problem, problem_bn, resolve_bn = problems[(day // 12) % 12]
+    helper, helper_bn = helpers[(day // 144) % 12]
+    lesson, lesson_bn = lessons[(day // 1728) % 12]
+    title = "TITI'S NEW VILLAGE ADVENTURE"
+    narration = (
+        "ছোট্ট নীল হাতি টিটি আজ বন্ধু রিনি আর মিতুর সঙ্গে " + place_bn + " ঘুরতে গেল। "
+        + problem_bn + "। টিটি ভয় না পেয়ে বন্ধুদের সঙ্গে কথা বলল। "
+        + helper_bn + "। সবাই মিলে " + resolve_bn + "। "
+        + "শেষে সবাই খুশি হয়ে বলল, " + lesson_bn + "। "
+        + "বন্ধুরা একসঙ্গে হাসল আর খেলল। কাল আবার নতুন গল্প নিয়ে আসব।"
+    )
+    character = "cute baby light-blue elephant Titi wearing a bright green shirt, white rabbit Rini with pink bow, green parrot Mitu, consistent same characters"
+    shots = [
+        (character + " arriving at " + place + " in a beautiful Bangladeshi village, Pixar-like 3D kids animation", "টিটি বন্ধুদের নিয়ে ঘুরতে গেল"),
+        (character + ", " + problem + ", expressive but gentle children's cartoon scene", problem_bn),
+        (character + " helping together, " + helper + ", warm friendly teamwork scene", helper_bn),
+        (character + " celebrating after solving the problem, joyful village scene, " + lesson, lesson_bn)
+    ]
+    return title, "A Brand-New Story Every Day", narration, "টিটি আর বন্ধুদের আজকের নতুন অভিযান।", shots
+
+if CONTENT_TYPE == "titi":
+    TITLE, SUBTITLE, NARRATION, CAPTION, SHOTS = make_daily_titi_story()
 
 
 def log(m):
@@ -176,8 +255,8 @@ def draw_fallback(path, seed):
     for cx, cy, rr in [(148, 1040, 110), (78, 1100, 84), (218, 1100, 84)]:
         d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(96, 176, 96))
 
-    body = (168, 178, 190)
-    dark = (140, 150, 164)
+    body = (125, 190, 245)
+    dark = (75, 145, 205)
     d.ellipse([700, 1330, 1000, 1560], fill=body)
     for lx in (740, 820, 900, 950):
         d.rectangle([lx, 1500, lx + 46, 1620], fill=dark)
@@ -185,6 +264,8 @@ def draw_fallback(path, seed):
     d.ellipse([618, 1290, 722, 1402], fill=dark)
     d.ellipse([788, 1290, 892, 1402], fill=dark)
     d.ellipse([700, 1400, 762, 1560], fill=body)
+    # Titi wears a bright green shirt; never render a grey elephant or yellow shirt.
+    d.rounded_rectangle([760, 1400, 950, 1510], radius=28, fill=(45, 180, 85))
     d.ellipse([692, 1520, 770, 1584], fill=body)
     d.ellipse([712, 1340, 742, 1374], fill=(40, 40, 48))
     d.ellipse([719, 1347, 731, 1359], fill=(255, 255, 255))
@@ -310,8 +391,8 @@ def build_video(images, voice, out_path):
             "zoompan=z='min(zoom+0.0012,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
             ":d=%d:s=%dx%d:fps=%d,"
             "drawtext=fontfile=%s:textfile=%s:fontcolor=white:fontsize=46:"
-            "borderw=3:bordercolor=black@0.75:x=(w-text_w)/2:y=h-320[v%d]"
-            % (i, W, H, W, H, frames, W, H, FPS, FONT, line_files[i], i)
+            "borderw=4:bordercolor=black@0.85:box=1:boxcolor=black@0.62:boxborderw=18:x=(w-text_w)/2:y=h-320[v%d]"
+            % (i, W, H, W, H, frames, W, H, FPS, FONT_BN, line_files[i], i)
         )
 
     concat_in = "".join("[v%d]" % i for i in range(len(images)))
