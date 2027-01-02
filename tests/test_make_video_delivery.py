@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import sys
 import tempfile
@@ -121,6 +122,63 @@ class MakeVideoDeliveryTests(unittest.TestCase):
                 samples = track.readframes(track.getnframes())
 
         self.assertTrue(any(samples))
+
+    def test_titi_facebook_and_youtube_are_distinct_with_locked_cast(self):
+        with mock.patch.object(make_video, "CONTENT_TYPE", "titi_fb"), mock.patch.object(
+            make_video, "JOB_ID", "test-facebook"
+        ):
+            facebook = make_video.make_daily_titi_story()
+        with mock.patch.object(make_video, "CONTENT_TYPE", "titi_yt"), mock.patch.object(
+            make_video, "JOB_ID", "test-youtube"
+        ):
+            youtube = make_video.make_daily_titi_story()
+
+        self.assertNotEqual(facebook[0], youtube[0])
+        for prompt, _ in facebook[4] + youtube[4]:
+            self.assertIn("light-blue elephant Titi", prompt)
+            self.assertIn("bright green shirt", prompt)
+            for friend in ("Ellu", "Billy", "monkey", "giraffe", "rabbit"):
+                self.assertIn(friend, prompt)
+
+    def test_voice_quality_gate_rejects_quiet_track(self):
+        with mock.patch.object(make_video, "audio_duration", return_value=12), mock.patch.object(
+            make_video.subprocess,
+            "run",
+            return_value=mock.Mock(returncode=0, stdout="mean_volume: -55.0 dB"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "silent or too quiet"):
+                make_video.validate_voice("voice.mp3")
+
+    def test_rendered_video_gate_requires_video_audio_and_dimensions(self):
+        metadata = {
+            "streams": [
+                {"codec_type": "video", "width": 1080, "height": 1920},
+                {"codec_type": "audio"},
+            ],
+            "format": {"duration": "25.0"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "render.mp4"
+            path.write_bytes(b"x" * 60000)
+            with mock.patch.object(
+                make_video.subprocess,
+                "run",
+                return_value=mock.Mock(
+                    returncode=0, stdout=json.dumps(metadata), stderr=""
+                ),
+            ):
+                make_video.validate_rendered_video(str(path))
+
+            metadata["streams"].pop()
+            with mock.patch.object(
+                make_video.subprocess,
+                "run",
+                return_value=mock.Mock(
+                    returncode=0, stdout=json.dumps(metadata), stderr=""
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "video quality gate failed"):
+                    make_video.validate_rendered_video(str(path))
 
 
 if __name__ == "__main__":

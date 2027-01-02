@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -77,6 +78,22 @@ CONTENT_PACKS = {
             ("happy baby elephants playing in village garden, adorable kids cartoon", "Kindness makes us stronger"),
         ],
     },
+    "titi_fb": {
+        "title": "TITI AND FRIENDS — FACEBOOK STORY",
+        "subtitle": "A Kindness Story for Everyone",
+        "category": "Titi Facebook",
+        "narration": "",
+        "caption": "",
+        "shots": [],
+    },
+    "titi_yt": {
+        "title": "TITI AND FRIENDS — YOUTUBE ADVENTURE",
+        "subtitle": "A New Village Adventure",
+        "category": "Titi YouTube",
+        "narration": "",
+        "caption": "",
+        "shots": [],
+    },
     "business": {
         "title": "SMALL BUSINESS IDEA", "subtitle": "Start Small, Grow Steady",
         "category": "Business",
@@ -92,7 +109,9 @@ CONTENT_PACKS = {
 }
 
 if CONTENT_TYPE not in CONTENT_PACKS:
-    raise ValueError("CONTENT_TYPE must be one of: islamic, moto, agro, titi, business")
+    raise ValueError(
+        "CONTENT_TYPE must be one of: islamic, moto, agro, titi, titi_fb, titi_yt, business"
+    )
 
 PACK = CONTENT_PACKS[CONTENT_TYPE]
 TITLE = PACK["title"]
@@ -101,8 +120,7 @@ NARRATION = PACK["narration"]
 CAPTION = PACK["caption"]
 SHOTS = PACK["shots"]
 
-# Titi episode generator: date-indexed combinations create a fresh plot every day.
-# 12 x 12 x 12 x 12 combinations provide far more than a year's worth of episodes.
+# Titi episode generator: date and job id produce separate FB/YT plots each run.
 def make_daily_titi_story():
     day = date.today().timetuple().tm_yday - 1
     run_variant = int(hashlib.sha256(JOB_ID.encode("utf-8")).hexdigest()[:8], 16)
@@ -129,18 +147,18 @@ def make_daily_titi_story():
         ("the friends hear a kitten meowing", "বন্ধুরা বিড়ালছানার ডাক শুনল", "বিড়ালছানাটিকে নিরাপদে সাহায্য করা")
     ]
     helpers = [
-        ("Rini the white rabbit brings a small basket", "রিনি ছোট্ট ঝুড়ি নিয়ে এল"),
-        ("Mitu the green parrot spots the solution from above", "মিতু ওপর থেকে উপায়টি খুঁজে পেল"),
-        ("Kachhu the turtle shows a safe path", "কচ্ছপ বন্ধু নিরাপদ পথ দেখাল"),
-        ("Rini and Mitu work together", "রিনি আর মিতু একসঙ্গে কাজ করল"),
+        ("Ellu the little elephant brings a small basket", "এলু ছোট্ট ঝুড়ি নিয়ে এল"),
+        ("Billy the bear finds the safe path", "বিলি নিরাপদ পথটি খুঁজে পেল"),
+        ("the monkey spots the solution from a tree", "বানরটি গাছ থেকে উপায়টি খুঁজে পেল"),
+        ("the giraffe reaches the kite carefully", "জিরাফটি সাবধানে ঘুড়িটি নামাল"),
+        ("the rabbit and Ellu work together", "খরগোশ আর এলু একসঙ্গে কাজ করল"),
         ("all the village friends join in", "গ্রামের বন্ধুরা সবাই এগিয়ে এল"),
-        ("a kind farmer lends a helping hand", "একজন দয়ালু কৃষক সাহায্য করলেন"),
-        ("Titi asks everyone to take turns", "টিটি সবাইকে পালা করে কাজ করতে বলল"),
-        ("the friends make a simple plan", "বন্ধুরা মিলে সহজ পরিকল্পনা করল"),
-        ("Mitu calls the nearby friends", "মিতু কাছের বন্ধুদের ডেকে আনল"),
-        ("Rini finds a gentle solution", "রিনি বুদ্ধি করে সহজ সমাধান বের করল"),
-        ("Kachhu patiently guides everyone", "কচ্ছপ বন্ধু ধীরে ধীরে পথ দেখাল"),
-        ("Titi encourages the smallest friend", "টিটি ছোট্ট বন্ধুটিকে সাহস দিল")
+        ("Billy makes a simple plan with the monkey", "বিলি আর বানর মিলে সহজ পরিকল্পনা করল"),
+        ("the giraffe calls the nearby friends", "জিরাফটি কাছের বন্ধুদের ডেকে আনল"),
+        ("the rabbit finds a gentle solution", "খরগোশটি বুদ্ধি করে সমাধান বের করল"),
+        ("Ellu patiently guides everyone", "এলু ধীরে ধীরে সবাইকে পথ দেখাল"),
+        ("Billy encourages the smallest friend", "বিলি ছোট্ট বন্ধুটিকে সাহস দিল"),
+        ("the monkey shares the picnic basket", "বানরটি পিকনিকের খাবার ভাগ করে দিল"),
     ]
     lessons = [
         ("kindness makes every day brighter", "সাহায্য করলে সবার মন ভালো হয়"),
@@ -162,22 +180,41 @@ def make_daily_titi_story():
     lesson, lesson_bn = lessons[(day // 1728 + run_variant // 1728) % 12]
     title = "TITI'S VILLAGE ADVENTURE: " + place.upper()
     narration = (
-        "ছোট্ট নীল হাতি টিটি আজ বন্ধু রিনি আর মিতুর সঙ্গে " + place_bn + " ঘুরতে গেল। "
+        "ছোট্ট নীল হাতি টিটি আজ বন্ধু এলু, বিলি, বানর, জিরাফ আর খরগোশের সঙ্গে "
+        + place_bn + " ঘুরতে গেল। "
         + problem_bn + "। টিটি ভয় না পেয়ে বন্ধুদের সঙ্গে কথা বলল। "
         + helper_bn + "। সবাই মিলে " + resolve_bn + "। "
         + "শেষে সবাই খুশি হয়ে বলল, " + lesson_bn + "। "
         + "বন্ধুরা একসঙ্গে হাসল আর খেলল। কাল আবার নতুন গল্প নিয়ে আসব।"
     )
-    character = "cute baby light-blue elephant Titi wearing a bright green shirt, white rabbit Rini with pink bow, green parrot Mitu, consistent same characters"
+    character = (
+        "same recurring cast in every frame: cute baby light-blue elephant Titi in a bright green shirt; "
+        "small lavender elephant Ellu; friendly brown bear Billy; cheerful brown monkey; "
+        "tall yellow giraffe with brown spots; white rabbit with a pink bow; polished 3D cartoon"
+    )
+    channel_name = {
+        "titi_fb": "FACEBOOK",
+        "titi_yt": "YOUTUBE",
+    }.get(CONTENT_TYPE, "VILLAGE")
+    channel_caption = {
+        "titi_fb": "টিটি আর বন্ধুদের ফেসবুকের জন্য নতুন গল্প।",
+        "titi_yt": "টিটি আর বন্ধুদের ইউটিউবের জন্য নতুন অভিযান।",
+    }.get(CONTENT_TYPE, "টিটি আর বন্ধুদের আজকের নতুন অভিযান।")
     shots = [
         (character + " arriving at " + place + " in a beautiful Bangladeshi village, polished 3D kids animation", "Titi and friends explore " + place),
         (character + ", " + problem + ", expressive but gentle children's cartoon scene", problem.capitalize()),
         (character + " helping together, " + helper + ", warm friendly teamwork scene", helper.capitalize()),
         (character + " celebrating after solving the problem, joyful village scene, " + lesson, lesson.capitalize())
     ]
-    return title, "A Brand-New Story Every Day", narration, "টিটি আর বন্ধুদের আজকের নতুন অভিযান।", shots
+    title = "TITI " + channel_name + " STORY: " + place.upper()
+    subtitle = (
+        "A Fresh Facebook Story" if CONTENT_TYPE == "titi_fb"
+        else "A Fresh YouTube Adventure" if CONTENT_TYPE == "titi_yt"
+        else "A Brand-New Story Every Day"
+    )
+    return title, subtitle, narration, channel_caption, shots
 
-if CONTENT_TYPE == "titi":
+if CONTENT_TYPE in ("titi", "titi_fb", "titi_yt"):
     TITLE, SUBTITLE, NARRATION, CAPTION, SHOTS = make_daily_titi_story()
 
 
@@ -261,7 +298,15 @@ def _draw_titi_friends(draw):
         draw.ellipse((x - 8, 1040, x + 18, 1088), fill=(18, 30, 43))
         draw.ellipse((x - 4, 1042, x + 5, 1054), fill="white")
 
-    # Rini's white fur and pink bow, plus Mitu's green feathers and yellow beak.
+    # Ellu, Billy, the monkey, giraffe, and white rabbit recur across Titi scenes.
+    _draw_sphere(draw, (55, 1195, 195, 1395), (175, 150, 215), (205, 185, 235), (95, 75, 120))
+    draw.ellipse((35, 1220, 85, 1305), fill=(190, 160, 225), outline=(95, 75, 120), width=5)
+    draw.ellipse((165, 1220, 215, 1305), fill=(190, 160, 225), outline=(95, 75, 120), width=5)
+    draw.line([(130, 1320), (145, 1370), (120, 1395)], fill=(130, 105, 175), width=26)
+    draw.rounded_rectangle((70, 1390, 180, 1510), radius=35, fill=(140, 105, 190))
+    draw.ellipse((95, 1255, 110, 1275), fill=(25, 30, 45))
+    draw.ellipse((145, 1255, 160, 1275), fill=(25, 30, 45))
+
     for box, fill in (((205, 1070, 280, 1370), (250, 250, 247)),
                       ((300, 1060, 375, 1370), (250, 250, 247))):
         draw.ellipse(box, fill=fill, outline=(115, 130, 145), width=8)
@@ -273,12 +318,36 @@ def _draw_titi_friends(draw):
     draw.ellipse((320, 1205, 340, 1240), fill=(35, 40, 50))
     draw.polygon([(260, 1135), (220, 1095), (275, 1110), (295, 1070), (325, 1110), (370, 1095), (340, 1150), (300, 1165)],
                  fill=(250, 90, 145), outline=(185, 55, 100))
-    _draw_sphere(draw, (820, 1170, 990, 1450), (55, 175, 85), (100, 210, 105), (32, 105, 65))
-    _draw_sphere(draw, (835, 1070, 990, 1240), (65, 185, 90), (125, 220, 115), (32, 105, 65))
-    draw.polygon([(925, 1160), (1010, 1195), (930, 1235)], fill=(255, 200, 30), outline=(170, 115, 20))
-    draw.ellipse((900, 1110, 938, 1150), fill="white")
-    draw.ellipse((914, 1120, 932, 1143), fill=(20, 35, 35))
-    draw.polygon([(860, 1430), (900, 1535), (835, 1480)], fill=(35, 130, 65))
+
+    # Billy is a small bear; the monkey has round ears and a curled tail.
+    draw.arc((790, 1310, 1010, 1580), 35, 320, fill=(108, 65, 43), width=18)
+    _draw_sphere(draw, (805, 1285, 945, 1485), (145, 91, 57), (180, 125, 79), (80, 48, 37))
+    draw.ellipse((805, 1250, 850, 1300), fill=(145, 91, 57), outline=(80, 48, 37), width=5)
+    draw.ellipse((900, 1250, 945, 1300), fill=(145, 91, 57), outline=(80, 48, 37), width=5)
+    draw.ellipse((845, 1330, 860, 1350), fill=(25, 30, 40))
+    draw.ellipse((895, 1330, 910, 1350), fill=(25, 30, 40))
+    draw.rounded_rectangle((820, 1420, 935, 1535), radius=35, fill=(250, 190, 70))
+
+    draw.arc((925, 1270, 1075, 1460), 20, 300, fill=(100, 60, 42), width=14)
+    _draw_sphere(draw, (920, 1220, 1050, 1410), (135, 80, 48), (177, 115, 72), (80, 48, 37))
+    draw.ellipse((915, 1190, 950, 1235), fill=(135, 80, 48), outline=(80, 48, 37), width=4)
+    draw.ellipse((1020, 1190, 1055, 1235), fill=(135, 80, 48), outline=(80, 48, 37), width=4)
+    draw.ellipse((950, 1260, 965, 1280), fill=(20, 25, 35))
+    draw.ellipse((1000, 1260, 1015, 1280), fill=(20, 25, 35))
+
+    # Giraffe's long neck, ossicones, and spots remain visible at the right edge.
+    draw.rounded_rectangle((1000, 920, 1065, 1460), radius=30, fill=(244, 194, 85), outline=(150, 105, 48), width=7)
+    draw.ellipse((985, 850, 1080, 1020), fill=(244, 194, 85), outline=(150, 105, 48), width=7)
+    draw.line((1005, 875, 995, 825), fill=(150, 105, 48), width=9)
+    draw.line((1055, 875, 1065, 825), fill=(150, 105, 48), width=9)
+    draw.ellipse((988, 815, 1003, 835), fill=(150, 105, 48))
+    draw.ellipse((1058, 815, 1073, 835), fill=(150, 105, 48))
+    draw.ellipse((1002, 925, 1028, 958), fill=(176, 112, 47))
+    draw.ellipse((1038, 1030, 1060, 1060), fill=(176, 112, 47))
+    draw.ellipse((1000, 1165, 1024, 1195), fill=(176, 112, 47))
+    draw.ellipse((1038, 1330, 1060, 1360), fill=(176, 112, 47))
+    draw.ellipse((1010, 900, 1024, 918), fill=(30, 35, 45))
+    draw.ellipse((1042, 900, 1056, 918), fill=(30, 35, 45))
 
 
 def draw_fallback(path, seed):
@@ -294,6 +363,8 @@ def draw_fallback(path, seed):
         "islamic": ((17, 54, 86), (240, 183, 113), (18, 82, 77)),
         "business": ((140, 205, 236), (255, 228, 176), (185, 128, 72)),
         "titi": ((125, 196, 245), (226, 242, 255), (76, 158, 85)),
+        "titi_fb": ((113, 190, 245), (244, 224, 193), (75, 156, 82)),
+        "titi_yt": ((91, 166, 230), (255, 218, 156), (61, 143, 79)),
     }
     top, sky_end, ground = palettes[CONTENT_TYPE]
     img = _gradient_background((W, H), top, sky_end)
@@ -306,7 +377,7 @@ def draw_fallback(path, seed):
         d.ellipse((x + 45 * scale, y, x + 190 * scale, y + 125 * scale), fill=cloud)
         d.ellipse((x + 105 * scale, y + 35, x + 250 * scale, y + 125 * scale), fill=cloud)
 
-    if CONTENT_TYPE == "titi":
+    if CONTENT_TYPE in ("titi", "titi_fb", "titi_yt"):
         d.polygon([(0, 1180), (220, 910), (470, 1170), (735, 870), (1080, 1160), (1080, H), (0, H)], fill=(104, 183, 112))
         d.polygon([(0, 1310), (280, 1080), (540, 1340), (820, 1040), (1080, 1280), (1080, H), (0, H)], fill=(72, 152, 86))
         d.polygon([(55, 1000), (250, 820), (450, 1000)], fill=(105, 73, 48), outline=(66, 54, 47))
@@ -418,7 +489,7 @@ def draw_fallback(path, seed):
     return path
 
 def fetch_image(prompt, seed, path):
-    if CONTENT_TYPE == "titi":
+    if CONTENT_TYPE in ("titi", "titi_fb", "titi_yt"):
         log("drawing consistent Titi and friends illustration -> %s" % path)
         return draw_fallback(path, seed)
 
@@ -435,11 +506,31 @@ def fetch_image(prompt, seed, path):
     log("free 3D-art source unavailable (%s); drawing a polished local scene" % last)
     return draw_fallback(path, seed)
 
+
+def validate_image(path):
+    from PIL import Image
+
+    with Image.open(path) as image:
+        image.verify()
+    with Image.open(path) as image:
+        if image.width < 480 or image.height < 800:
+            raise RuntimeError(
+                "image quality gate failed: %s is %dx%d"
+                % (path, image.width, image.height)
+            )
+        colors = image.convert("RGB").resize((64, 64)).getcolors(4096)
+        if not colors or len(colors) < 24:
+            raise RuntimeError("image quality gate failed: insufficient visual detail in " + path)
+    log("image quality passed: " + path)
+
+
 # Keep each content type on its own Bengali voice profile. Never use Titi's
 # children's-story voice for agriculture, automotive, Islamic or business videos.
 VOICE_PROFILES = {
     "agro": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
     "titi": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
+    "titi_fb": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
+    "titi_yt": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
     "moto": ("bn-BD-PradeepNeural", "+0%", "+0Hz"),
     "islamic": ("bn-BD-PradeepNeural", "+0%", "+0Hz"),
     "business": ("bn-BD-NabanitaNeural", "+0%", "+0Hz"),
@@ -462,12 +553,34 @@ def _gtts(text, path):
     return os.path.exists(path) and os.path.getsize(path) > 2000
 
 
+def validate_voice(path):
+    duration = audio_duration(path)
+    if duration < 5 or duration > 60:
+        raise RuntimeError("voice duration outside quality range: %.1fs" % duration)
+    result = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    if result.returncode:
+        raise RuntimeError("voice analysis failed: " + result.stdout[-500:])
+    match = re.search(r"mean_volume:\s*(-?[\d.]+)\s*dB", result.stdout)
+    if not match or float(match.group(1)) < -42:
+        raise RuntimeError("voice is silent or too quiet for delivery")
+    log("voice quality passed: %.1fs, mean %.1f dB" % (duration, float(match.group(1))))
+
+
 def make_voice(text, path):
     for attempt in range(1, 4):
         try:
             log("edge-tts try %d -> %s" % (attempt, path))
             if _edge_tts(text, path):
-                return path
+                try:
+                    validate_voice(path)
+                    return path
+                except RuntimeError as error:
+                    log("edge-tts quality gate rejected audio: %s" % error)
             log("edge-tts try %d produced no audio" % attempt)
         except Exception as e:
             log("edge-tts try %d failed: %s" % (attempt, e))
@@ -476,6 +589,7 @@ def make_voice(text, path):
     log("edge-tts failed 3x - falling back to gTTS (bn)")
     try:
         if _gtts(text, path):
+            validate_voice(path)
             return path
         log("gTTS produced no audio")
     except Exception as e:
@@ -490,6 +604,42 @@ def audio_duration(path):
         stdout=subprocess.PIPE, text=True,
     ).stdout.strip()
     return float(out or 0)
+
+
+def validate_rendered_video(path):
+    result = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-show_streams", "-show_format",
+            "-of", "json", path,
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    if result.returncode:
+        raise RuntimeError("video quality gate failed: ffprobe: " + result.stderr[-500:])
+    try:
+        metadata = json.loads(result.stdout)
+    except ValueError as error:
+        raise RuntimeError("video quality gate failed: invalid ffprobe JSON") from error
+    streams = metadata.get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+    audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
+    duration = float(metadata.get("format", {}).get("duration", 0))
+    if (
+        not video
+        or video.get("width") != W
+        or video.get("height") != H
+        or not audio
+        or duration < 20
+        or duration > 60
+        or os.path.getsize(path) < 50000
+    ):
+        raise RuntimeError(
+            "video quality gate failed: expected 1080x1920 video, audio, 20-60s; "
+            "got %s" % result.stdout[:500]
+        )
+    log("video quality passed: 1080x1920, %.1fs, audio present" % duration)
 
 
 def make_background_music(path, duration):
@@ -524,7 +674,7 @@ def make_background_music(path, duration):
 
 def build_video(images, voice, out_path):
     dur = audio_duration(voice)
-    target = max(25.0, min(30.0, float(math.ceil(dur))))
+    target = max(25.0, float(math.ceil(dur)))
     seg = target / len(images)
     frames = max(1, int(round(seg * FPS)))
     log("audio %.1fs -> target %.1fs, %d shots x %.1fs" % (dur, target, len(images), seg))
@@ -595,6 +745,7 @@ def build_video(images, voice, out_path):
     run(cmd)
     if not os.path.exists(out_path) or os.path.getsize(out_path) < 50000:
         raise RuntimeError("video not produced")
+    validate_rendered_video(out_path)
     return out_path
 
 
@@ -701,7 +852,13 @@ def build():
     images = []
     seed_base = int(hashlib.sha256(JOB_ID.encode("utf-8")).hexdigest()[:8], 16) % 10000000
     for i, (prompt, _) in enumerate(SHOTS):
-        images.append(fetch_image(prompt, 1000 + seed_base * len(SHOTS) + i, os.path.join(OUT, "shot%d.jpg" % i)))
+        image = fetch_image(
+            prompt,
+            1000 + seed_base * len(SHOTS) + i,
+            os.path.join(OUT, "shot%d.jpg" % i),
+        )
+        validate_image(image)
+        images.append(image)
     voice = make_voice(NARRATION, os.path.join(OUT, "voice.mp3"))
     video = build_video(images, voice, os.path.join(OUT, CONTENT_TYPE + ".mp4"))
     with open(os.path.join(OUT, "content.json"), "w", encoding="utf-8") as f:

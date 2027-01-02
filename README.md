@@ -26,8 +26,13 @@ public publishing is not performed by this workflow.
 
 Videos use category-specific illustrated scenes, English scene captions,
 gentle zoom motion, normalized Bengali narration, and a quiet generated music
-bed. Titi scenes use a consistent blue elephant in a green shirt with Rini
-and Mitu; other categories never reuse Titi artwork.
+bed. A quality gate checks image detail, audible narration, and the final
+video's dimensions, duration, and audio stream before delivery. Titi Facebook
+and YouTube are separate content types; Titi stays light blue with a green
+shirt and appears with Ellu, Billy, a monkey, a giraffe, and a rabbit.
+
+The five daily schedule slots are Islamic, Moto, Titi Facebook, Titi YouTube,
+and Business.
 
 ## Output
 
