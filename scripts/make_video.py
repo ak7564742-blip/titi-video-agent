@@ -15,6 +15,7 @@ import edge_tts
 
 BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "").strip()
 CHAT_ID = (os.environ.get("CHAT_ID") or "").strip()
+JOB_ID = (os.environ.get("JOB_ID") or "manual").strip()
 
 W, H, FPS = 1080, 1920, 30
 OUT = "build"
