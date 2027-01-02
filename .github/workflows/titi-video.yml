@@ -2,10 +2,10 @@ name: titi-video
 
 on:
   schedule:
-    - cron: '0 1 * * *'   # 7:00 AM Asia/Dhaka — Islamic build for 8 AM
-    - cron: '0 6 * * *'   # 12:00 PM Asia/Dhaka — Moto/Agro build for 1 PM
-    - cron: '0 10 * * *'  # 4:00 PM Asia/Dhaka — Titi 1 build for 5 PM
-    - cron: '0 13 * * *'  # 7:00 PM Asia/Dhaka — Titi 2 + Business build for 8 PM
+    - cron: '0 1 * * *'   # 7:00 Bangladesh: build Islamic for 8:00
+    - cron: '0 6 * * *'   # 12:00 Bangladesh: alternate Moto / Agro for 1:00
+    - cron: '0 10 * * *'  # 4:00 Bangladesh: Titi for 5:00
+    - cron: '0 13 * * *'  # 7:00 Bangladesh: Titi + Business for 8:00
   workflow_dispatch:
     inputs:
       job_id:
@@ -13,19 +13,13 @@ on:
         required: false
         default: "manual"
       content_type:
-        description: "Content type: islamic, moto, agro, titi, business"
-        required: false
+        description: "Content type"
+        required: true
         type: choice
-        options:
-          - islamic
-          - moto
-          - agro
-          - titi
-          - business
+        options: [islamic, moto, agro, titi, business]
         default: titi
-
       chat_id:
-        description: Telegram chat id (auto-filled)
+        description: "Telegram chat id (optional)"
         required: false
         default: ''
 
@@ -33,9 +27,38 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      content_types: ${{ steps.types.outputs.content_types }}
+    steps:
+      - id: types
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TYPES='["${{ inputs.content_type }}"]'
+          else
+            case "${{ github.event.schedule }}" in
+              "0 1 * * *") TYPES='["islamic"]' ;;
+              "0 6 * * *")
+                DAY=$(date -u +%j)
+                if (( 10#$DAY % 2 == 0 )); then TYPES='["moto"]'; else TYPES='["agro"]'; fi
+                ;;
+              "0 10 * * *") TYPES='["titi"]' ;;
+              "0 13 * * *") TYPES='["titi","business"]' ;;
+              *) echo "Unknown schedule"; exit 1 ;;
+            esac
+          fi
+          echo "content_types=$TYPES" >> "$GITHUB_OUTPUT"
+
   make-video:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        content_type: ${{ fromJson(needs.prepare.outputs.content_types) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,8 +78,8 @@ jobs:
 
       - name: Build video
         env:
-          JOB_ID: ${{ inputs.job_id || github.run_id }}
-          CONTENT_TYPE: ${{ inputs.content_type || 'titi' }}
+          JOB_ID: ${{ inputs.job_id || github.run_id }}-${{ matrix.content_type }}
+          CONTENT_TYPE: ${{ matrix.content_type }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
         run: python scripts/make_video.py build
@@ -64,24 +87,25 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: video-${{ inputs.job_id || github.run_id }}
-          path: build/*.mp4
+          name: video-${{ inputs.job_id || github.run_id }}-${{ matrix.content_type }}
+          path: build/${{ matrix.content_type }}.mp4
           retention-days: 7
 
       - name: Create GitHub Release and upload MP4
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          JOB_ID: ${{ inputs.job_id || github.run_id }}
+          JOB_ID: ${{ inputs.job_id || github.run_id }}-${{ matrix.content_type }}
+          CONTENT_TYPE: ${{ matrix.content_type }}
         run: |
-          TAG="video-${GITHUB_RUN_ID}"
-          gh release create "$TAG" build/titi.mp4 --title "Video ${JOB_ID}" --notes "Generated MP4 for Blogger Draft and Telegram approval."
-          echo "mp4_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/titi.mp4" >> "$GITHUB_OUTPUT"
+          TAG="video-${GITHUB_RUN_ID}-${CONTENT_TYPE}"
+          gh release create "$TAG" "build/${CONTENT_TYPE}.mp4" --title "Video ${JOB_ID}" --notes "Generated ${CONTENT_TYPE} MP4."
+          echo "mp4_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${CONTENT_TYPE}.mp4" >> "$GITHUB_OUTPUT"
 
       - name: Create Blogger Draft, then send Telegram approval
         env:
-          JOB_ID: ${{ inputs.job_id || github.run_id }}
-          CATEGORY: ${{ inputs.category }}
+          JOB_ID: ${{ inputs.job_id || github.run_id }}-${{ matrix.content_type }}
+          CONTENT_TYPE: ${{ matrix.content_type }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ inputs.chat_id || secrets.CHAT_ID }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
